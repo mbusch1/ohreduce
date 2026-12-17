@@ -20,10 +20,30 @@ Installation
 ```bash
 git clone https://github.com/mbusch1/ohreduce.git
 cd ohreduce
-pip install -e .                  # add [bayes] for Gaussian decomposition, [test] for the tests
+pip install -e .                  # required packages; optional extras below
 ```
 
-Requires Python 3.11+ and dysh 1.0.x.
+Requires Python 3.11 or later. `pip` installs the required packages:
+
+| Package | Version | Used for |
+|---|---|---|
+| [dysh](https://github.com/GreenBankObservatory/dysh) | >=1.0.1, <1.1 | reading and calibrating GBT SDFITS |
+| numpy | >=1.24 | arrays |
+| scipy | >=1.10 | fitting and interpolation |
+| astropy | >=5.3 | units, coordinates, FITS |
+| pandas | >=2.0 | tables and CSV products |
+
+Optional extras (`pip install -e ".[bayes,analysis,plot,test]"`):
+
+| Extra | Package | Used for |
+|---|---|---|
+| `bayes` | bayes_spec >=1.9 | Gaussian decomposition |
+| `analysis` | astropy-healpix | continuum temperature from the Haslam map (column densities) |
+| `plot` | matplotlib | diagnostic plots |
+| `test` | pytest >=7 | running the tests |
+
+If `numba` and `bottleneck` are installed, the simple RFI cleaning uses
+them and runs much faster (same results).
 
 Quick start
 -----------

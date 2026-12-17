@@ -54,8 +54,10 @@ rows = []
 for (p, i), g in t.groupby(["project", "ifnum"]):
     c = g.label.value_counts()
     rows.append(
-        f"{p.replace('_', chr(92) + '_')} & {i} & {len(g)} & {c.get('band', 0)} & {c.get('ghost', 0)} & "
-        f"{c.get('image', 0)} & {c.get('roundfreq', 0)} & {c.get('none', 0)} & "
+        f"{p.replace('_', chr(92) + '_')} & {i} & {len(g)} & "
+        f"{c.get('band', 0)} & {c.get('ghost', 0)} & "
+        f"{c.get('image', 0)} & {c.get('roundfreq', 0)} & {c.get('none', 0)} "
+        "& "
         f"{int(g.ra_band.notna().sum())} \\\\"
     )
 (TAB / "summary.tex").write_text("\n".join(rows) + "\n\\bottomrule\n")
@@ -63,7 +65,8 @@ for (p, i), g in t.groupby(["project", "ifnum"]):
 # 2. chance rates
 rc = pd.read_csv(OUT / "chance_rates.csv", index_col=0)
 rows = [
-    f"{p.replace('_', chr(92) + '_')} & {int(r.ghost_pairs)} & {r.ghost_pairs_chance:.1f} & {int(r.xproj)} & "
+    f"{p.replace('_', chr(92) + '_')} & {int(r.ghost_pairs)} & "
+    f"{r.ghost_pairs_chance:.1f} & {int(r.xproj)} & "
     f"{r.xproj_chance:.1f} & {int(r['round'])} & {r.round_chance:.1f} \\\\"
     for p, r in rc.iterrows()
 ]
@@ -82,7 +85,8 @@ grp = np.cumsum(np.r_[True, np.diff(xs.center_mhz.to_numpy()) > 0.0025])
 rows = []
 for _, g in xs.groupby(grp):
     seen = "; ".join(
-        f"{proj_short(r.project)} {r.n_sessions}/{r.n_sessions_total} ({r.z_med:+.0f}"
+        f"{proj_short(r.project)} {r.n_sessions}/{r.n_sessions_total} "
+        f"({r.z_med:+.0f}"
         + (
             ", out-of-band ghost"
             if r.image
@@ -121,8 +125,10 @@ u = t[t.label.isin(["none", "roundfreq"]) & (t.z_med > 0)].sort_values(
     "frac", ascending=False
 )
 rows = [
-    f"{proj_short(r.project)} & {r.ifnum} & {r.center_mhz:.4f} & {r.width_khz:.1f} & {r.n_sessions}/{r.n_sessions_total} "
-    f"& {r.z_med:.1f} & {'yes' if isinstance(r.ra_band, str) else ''} & {r.round_off_khz:+.2f} & "
+    f"{proj_short(r.project)} & {r.ifnum} & {r.center_mhz:.4f} & "
+    f"{r.width_khz:.1f} & {r.n_sessions}/{r.n_sessions_total} "
+    f"& {r.z_med:.1f} & {'yes' if isinstance(r.ra_band, str) else ''} & "
+    f"{r.round_off_khz:+.2f} & "
     f"{(r.near_oh if isinstance(r.near_oh, str) else '')} \\\\"
     for _, r in u.head(25).iterrows()
 ]
@@ -132,7 +138,8 @@ rows = [
 # 5. round-frequency comb
 r = t[t.roundfreq].sort_values("center_mhz")
 rows = [
-    f"{proj_short(q.project)} & {q.center_mhz:.4f} & {q.round_off_khz:+.2f} & {q.n_sessions}/{q.n_sessions_total} & "
+    f"{proj_short(q.project)} & {q.center_mhz:.4f} & {q.round_off_khz:+.2f} & "
+    f"{q.n_sessions}/{q.n_sessions_total} & "
     f"{q.z_med:+.1f} & {LAB[q.label]} \\\\"
     for _, q in r.iterrows()
 ]
@@ -143,7 +150,8 @@ a = t[(t.frac_in_protect > 0.5) & (t.z_med < -10)].sort_values(
     ["project", "center_mhz"]
 )
 rows = [
-    f"{proj_short(q.project)} & {q.center_mhz:.4f} & {q.n_sessions}/{q.n_sessions_total} & {q.z_med:.1f} & "
+    f"{proj_short(q.project)} & {q.center_mhz:.4f} & "
+    f"{q.n_sessions}/{q.n_sessions_total} & {q.z_med:.1f} & "
     f"{q.frac_in_protect:.2f} & {q.near_oh} \\\\"
     for _, q in a.iterrows()
 ]
@@ -167,8 +175,10 @@ for _, q in t.sort_values(["center_mhz", "project"]).iterrows():
     if q.frac_in_protect > 0.5:
         notes.append("prot")
     rows.append(
-        f"{q.center_mhz:.4f} & {q.width_khz:.1f} & {proj_short(q.project)} & {q.ifnum} & "
-        f"{q.n_sessions}/{q.n_sessions_total} & {q.z_med:+.1f} & {LAB[q.label]} & {q.codes} & "
+        f"{q.center_mhz:.4f} & {q.width_khz:.1f} & {proj_short(q.project)} & "
+        f"{q.ifnum} & "
+        f"{q.n_sessions}/{q.n_sessions_total} & {q.z_med:+.1f} & "
+        f"{LAB[q.label]} & {q.codes} & "
         f"{'; '.join(notes)} \\\\"
     )
 (TAB / "catalog.tex").write_text("\n".join(rows) + "\n")

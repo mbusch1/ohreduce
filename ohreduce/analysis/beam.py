@@ -102,7 +102,8 @@ def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
         import warnings
 
         warnings.warn(
-            f"{path}: no BMAJ in the header; treating the cube beam as 0, so the full "
+            f"{path}: no BMAJ in the header; treating the cube beam as 0, so "
+            "the full "
             f"{target_fwhm_arcmin}' kernel is applied on top of its real beam",
             stacklevel=2,
         )

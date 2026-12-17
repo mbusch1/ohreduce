@@ -128,7 +128,8 @@ if __name__ == "__main__":
         t["n_sessions_total"] = nsess
         t.to_csv(OUT / f"clusters_{name}.csv", index=False)
         print(
-            f"{name}: {len(c)} flagged rows -> {len(t)} clusters, {int(t.carrier.sum())} carriers "
+            f"{name}: {len(c)} flagged rows -> {len(t)} clusters, "
+            f"{int(t.carrier.sum())} carriers "
             f"({nsess} sessions)"
         )
         allc.append(t[t.carrier])

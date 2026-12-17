@@ -858,7 +858,8 @@ def _reduce_staged(
                 wander.append(scan_delay_ratio(f_lsr, sa, rests))
             except Exception as e:
                 print(
-                    f"  ! scan average failed {session} {name} if{ifnum} pl{plnum}: {e}"
+                    f"  ! scan average failed {session} {name} if{ifnum} "
+                    f"pl{plnum}: {e}"
                 )
                 wander.append(np.nan)
         # 2m: higher moments over time (opt-in diagnostic): channels with
@@ -1110,7 +1111,8 @@ def _reduce_staged(
             )
         except Exception as e:
             print(
-                f"  ! prefold failed {session} {name} if{ifnum}: {e}; union kept"
+                f"  ! prefold failed {session} {name} if{ifnum}: {e}; union "
+                "kept"
             )
             recovered = None
     if capture is not None:
@@ -1382,7 +1384,8 @@ def reduce_session(
                     print(
                         f"  {session} {name} if{ifnum} pl{p}: stage1 "
                         f"{pay['n_flagged']}/{pay['n_int']} dumps, stage2 "
-                        f"{extra['_n_cells']} cells, scan-level {extra['_n_scan']} chan, "
+                        f"{extra['_n_cells']} cells, scan-level "
+                        f"{extra['_n_scan']} chan, "
                         f"{extra['_n_drop']} scans dropped (wander), "
                         f"stage6 {extra['_n_stage6']} chan + "
                         f"{extra['_n_stage6_dump']} dump-cells, "
@@ -1537,7 +1540,8 @@ def reduce_session(
             ta.set_frame("lsrk")
         except Exception as e:
             print(
-                f"  ! timeaverage failed {session} {name} if{ifnum} pl{plnum}: {e}"
+                f"  ! timeaverage failed {session} {name} if{ifnum} "
+                f"pl{plnum}: {e}"
             )
             continue
 
@@ -1920,7 +1924,8 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
             # flagged.
             if verbose:
                 print(
-                    f"stage5 group {sorted(g)[0]}..{sorted(g)[-1]} ({len(g)} sess) if{ifnum}: "
+                    f"stage5 group {sorted(g)[0]}..{sorted(g)[-1]} ({len(g)} "
+                    f"sess) if{ifnum}: "
                     f"{len(sel)} spectra, {int(union.sum())} channels flagged"
                 )
     table = pd.concat(rows) if rows else pd.DataFrame()

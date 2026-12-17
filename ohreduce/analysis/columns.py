@@ -172,9 +172,12 @@ def channel_table(
     """
     if not 0.0 < eta_mb <= 1.0:
         raise ValueError(
-            f"eta_mb={eta_mb} is not an efficiency: channel_table now DIVIDES Ta by "
-            "eta_mb (default 0.88, Boothroyd et al. 2011). Before 2026-12-17 it "
-            "multiplied by eta_mb (1.05 ~ 1/0.95); pass the efficiency instead."
+            f"eta_mb={eta_mb} is not an efficiency: channel_table now DIVIDES "
+            "Ta by "
+            "eta_mb (default 0.88, Boothroyd et al. 2011). Before 2026-12-17 "
+            "it "
+            "multiplied by eta_mb (1.05 ~ 1/0.95); pass the efficiency "
+            "instead."
         )
     # The continuum map is required for Tc.
     if haslam_path is None:

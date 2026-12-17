@@ -76,8 +76,10 @@ def load_known_artifacts(path):
         if blank.any():
             rows = df.index[blank].tolist()
             raise ValueError(
-                f"known-artifact catalogue {path}: row(s) {rows} have an empty "
-                f"'{col}'. Every entry needs a reason and a source document -- "
+                f"known-artifact catalogue {path}: row(s) {rows} have an "
+                "empty "
+                f"'{col}'. Every entry needs a reason and a source document "
+                "-- "
                 "an unexplained exclusion cannot be reviewed."
             )
 

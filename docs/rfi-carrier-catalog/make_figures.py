@@ -162,7 +162,8 @@ def main():
         axes[1].legend(fontsize=7, frameon=False, loc="upper right", ncol=2)
         axes[-1].set_xlim(x0, x1)
         axes[-1].set_xlabel(
-            "topocentric sky frequency (MHz); dashed: band edges (common to all sessions)",
+            "topocentric sky frequency (MHz); dashed: band edges (common to "
+            "all sessions)",
             fontsize=8,
         )
         fig.tight_layout(h_pad=0.4)

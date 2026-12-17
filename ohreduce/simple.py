@@ -1096,7 +1096,8 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
             ta.set_frame("lsrk")
         except Exception as e:
             print(
-                f"  ! timeaverage failed {session} {name} if{ifnum} pl{plnum}: {e}"
+                f"  ! timeaverage failed {session} {name} if{ifnum} "
+                f"pl{plnum}: {e}"
             )
             continue
         n_int = int(sum(len(np.atleast_1d(so.tsys)) for so in sb))
@@ -1130,8 +1131,10 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
             )
             ku = np.mean([r["pct_kurtosis"] for r in rows]) if rows else 0.0
             print(
-                f"  {session} {name} if{ifnum} pl{plnum}: {len(keep)}/{len(scans)} "
-                f"scans pass Tsys, replaced {st:.2f}% SumThreshold + {ku:.2f}% "
+                f"  {session} {name} if{ifnum} pl{plnum}: "
+                f"{len(keep)}/{len(scans)} "
+                f"scans pass Tsys, replaced {st:.2f}% SumThreshold + "
+                f"{ku:.2f}% "
                 f"kurtosis, {n_sess_hz} session-kurtosis channels, "
                 f"{n_comb} comb channels masked, "
                 f"exp={payload['exposure']:.0f}s, Tsys={payload['tsys']:.1f}K"
@@ -1176,7 +1179,8 @@ def build_carrier_catalogue(
     if bin_hz is None:
         if "chan_hz" not in h or not h["chan_hz"].notna().any():
             raise ValueError(
-                "hit files have no chan_hz column: pass bin_hz (|CDELT1| in Hz)"
+                "hit files have no chan_hz column: pass bin_hz (|CDELT1| in "
+                "Hz)"
             )
         bin_hz = float(h["chan_hz"].median())
     vf = h.groupby("session")["vframe_kms"].median()

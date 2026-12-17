@@ -302,8 +302,10 @@ def plot_stages(
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     fig.suptitle(
-        f"{cap['session']} {cap['name']} IF{cap['ifnum']} pol {pol}: stage-2 residual "
-        f"(+-{vmax:g} sigma); gray = masked by earlier stages, black = added by this stage",
+        f"{cap['session']} {cap['name']} IF{cap['ifnum']} pol {pol}: stage-2 "
+        "residual "
+        f"(+-{vmax:g} sigma); gray = masked by earlier stages, black = added "
+        "by this stage",
         fontsize=9,
         x=0.01,
         ha="left",
@@ -358,8 +360,10 @@ def plot_options(
                 protect=prot,
             )
             ax.set_title(
-                f"{k}: {100 * m.mean():.2f}% masked; +{int((m & ~base).sum())} / "
-                f"-{int((base & ~m).sum())} cells vs {labels[0]} (black = extra)",
+                f"{k}: {100 * m.mean():.2f}% masked; "
+                f"+{int((m & ~base).sum())} / "
+                f"-{int((base & ~m).sum())} cells vs {labels[0]} (black = "
+                "extra)",
                 fontsize=9,
                 loc="left",
             )

@@ -277,7 +277,8 @@ class ProjectConfig:
                 # and line.
                 if line not in self.restfreqs:
                     raise ValueError(
-                        f"window {wname}: line {line} has no entry in restfreqs"
+                        f"window {wname}: line {line} has no entry in "
+                        "restfreqs"
                     )
         # The protected (signal) window must sit inside the analysis span,
         # otherwise the baseline fit would have no line-free channels on one

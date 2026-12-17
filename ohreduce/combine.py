@@ -87,7 +87,8 @@ def load_cache(cfg, name, ifnums, plnum):
         session = cp.name.split("_", 1)[0]
         if (session, name) in excluded:
             print(
-                f"  {name}: {session} if{ifnum}_pl{plnum} excluded by cfg.exclude_sessions"
+                f"  {name}: {session} if{ifnum}_pl{plnum} excluded by "
+                "cfg.exclude_sessions"
             )
             continue
         # Each payload is one session's pickled spectrum plus its QA counts.

@@ -44,7 +44,7 @@ flowchart TD
     pre --> s3
     s3 --> post[("postbaseline/<br/>{name}_{line}_{pol}.csv, _1kms.csv,<br/>postbaseline_qa.csv")]
 
-    post --> qa["QA before quoting any W<br/>diagnostics, fourier, artifacts<br/>+ per-session jackknife"]
+    post --> qa["QA before quoting any W<br/>diagnostics, fourier, artifacts"]
     qa -- "bad session or setting" --> s1
     qa --> ana
 

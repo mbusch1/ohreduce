@@ -167,7 +167,7 @@ def line_integral(v, y, w_kms, protect, min_cover=0.8):
     error is the robust scatter (MAD sigma) of the same quantity over
     non-overlapping windows of the same channel count that lie entirely
     off the protected range(s) and outside ``w_kms`` (so it includes
-    baseline ripple, not only radiometer noise; README "Session jackknife").
+    baseline ripple, not only radiometer noise).
     With fewer than 5 such windows it falls back to rms x dv x sqrt(nchan).
     ``v`` km/s ascending on a uniform grid, ``y`` K.
     """

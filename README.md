@@ -484,37 +484,17 @@ print(fourier.injection_test(cfg, name="148+3"))             # ~1.0 = filter is 
 cat = artifacts.load_known_artifacts("known_artifacts.csv")
 ```
 
-### Session jackknife: STANDARD PROCEDURE before quoting any W
+### Artifacts common to a whole session
 
-Run a per-session jackknife on every science window before a line (or a
-limit) is reported.  For each session s, average only that session's items,
-average all OTHER sessions' items, and compare the integrated intensities:
-
-    z_s = (W_s - W_rest) / sqrt(sig_s^2 + sig_rest^2)
-
-with each sigma measured empirically, as the robust scatter of W over
-same-width windows on the line-free channels of that average.  That way it
-includes baseline ripple, not only radiometer noise.  A real sky line is
-common to all sessions and cancels in the difference.  Flag |z| > 3.5
-(about 100 tests per survey) and mask or drop the offending session for
-that line.  A clean spectrum from fewer sessions is better than a biased
-one from all of them.
-
-Why the item-level flaggers are not enough: they compare items within a
-session (signal vs reference phase, XX vs YY) or each item with the
-all-item template.  An artifact that is identical in all four items of one
-session (both phases, both pols) passes every one of those tests.
-
-Found in AGBT24B_320 (2026-11-27): in MW-C10 session 16, the flagged
-1664.4-1664.8 MHz (topocentric) broad RFI left an unflagged -10 to -15 mK
-skirt.  That skirt produced a 5-10 sigma "negative 1665 line" in MW-C10_2
-that no item-level test caught; the session jackknife gives z = -4.4.
-
-Reference implementation:
-`~/AGBT24B_320_nuclearwindsurvey/reduction/session_jackknife.py`
-(whole-session drops per product via `linefree.SESSION_DROP`; no channel masks).  It is not yet
-upstreamed: move it into `ohreduce.diagnostics` when a second project
-needs it.
+The item-level flaggers compare items within a session (signal vs reference
+phase, XX vs YY) or each item with the all-item template, so an artifact
+that is identical in all four items of one session passes all of them.
+Example (AGBT24B_320, 2026-11-27): in MW-C10 session 16, flagged broad RFI
+at 1664.4-1664.8 MHz (topocentric) left an unflagged -10 to -15 mK skirt
+that made a 5-10 sigma "negative 1665 line" in MW-C10_2.  If a line looks
+suspicious, compare the per-session averages by eye; a session-vs-rest
+comparison is not part of the standard procedure (a single session has
+~sqrt(N) less S/N, and dropping sessions on their W biases the result).
 
 
 ## Running long reductions in parallel

@@ -9,7 +9,7 @@ three in the session average.  But a ghost comes from ONE of the two halves
 that the fold averages; the other half is clean there.  Masking the ghost
 channel throws away a clean half-spectrum.  In AGBT25A_129 IF1 the ghosts of
 the 1662.0-1664.2 MHz comb fall inside the OH 1665/1667 window, and this costs
-up to ~170 window channels per session spectrum (prototypes/prefold_flagging).
+up to ~170 window channels per session spectrum.
 
 What
 ----

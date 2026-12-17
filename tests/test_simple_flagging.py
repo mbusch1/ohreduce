@@ -1,4 +1,4 @@
-"""Unit tests for ohreduce.simple (port of gbtidl/sumthreshold.pro + kurtclean.pro)."""
+"""Unit tests for ohreduce.simple (port of the GBTIDL sumthreshold.pro + kurtclean.pro)."""
 import numpy as np
 import pytest
 

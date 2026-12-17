@@ -10,8 +10,8 @@ Usage
     from ohreduce import simple
     simple.write_source_pickle(cfg, "M31-5", "IF1_OH")       # sessions + total
 
-This is the Python/dysh port of the GBTIDL reference reduction in
-``gbtidl/`` (``reduceM33.pro``, ``sumthreshold.pro``, ``kurtclean.pro``):
+This is the Python/dysh port of the GBTIDL reference reduction
+(``reduceM33.pro``, ``sumthreshold.pro``, ``kurtclean.pro``):
 per session, before calibration, every scan's raw records (each IF, pol and
 switching state) are cleaned in memory by
 

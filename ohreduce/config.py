@@ -187,7 +187,7 @@ class ProjectConfig:
     # global_carriers_hz), and writes a ``*.topo.npy`` sidecar next to each
     # pickle for the later passes (stage 5, apply_recurring_carriers).
     staged_flagging: bool = False
-    # Simple stage-1 cleaning (ohreduce.simple; port of gbtidl/reduceM33.pro):
+    # Simple stage-1 cleaning (ohreduce.simple; port of the GBTIDL reduceM33.pro):
     # None = off (default).  A dict switches it on, e.g. {} for the defaults
     # {"sumthreshold": {...}, "kurtosis": {...}, "tsys_max": 30.0}; a cleaner
     # set to None is skipped.  Bad channels are interpolated, not masked.

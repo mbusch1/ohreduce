@@ -45,7 +45,6 @@ Projects that use it:
 Other documents:
 
     docs/QUICKSTART.md                           flowchart of intended usage + example commands
-    notebooks/README.md                          tutorial notebooks 01-09
     validation/agbt25a129/README.md              real-data check against GBTIDL
 
 Every module docstring starts with a **Usage** block; in Python,
@@ -251,8 +250,7 @@ validation below). It is not the code default: a config without
 projects reproduce their products. Set `simple_flagging={}` in the config.
 
 `cfg.simple_flagging` (`ohreduce/simple.py`) is the dysh port of the GBTIDL
-reference reduction in `gbtidl/` (`reduceM33.pro`, `sumthreshold.pro`,
-`kurtclean.pro`). Per session, before calibration, the raw records are
+reference reduction (`reduceM33.pro`, `sumthreshold.pro`, `kurtclean.pro`). Per session, before calibration, the raw records are
 cleaned in memory (the SDFITS on disk is never changed) and bad channels are
 **interpolated**, not masked:
 

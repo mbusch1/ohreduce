@@ -319,10 +319,6 @@ the baseline fit, not the flagging. No pointing has a blank channel in its
 integration window. Spectra and residuals:
 `validation/agbt25a129/plot_mosaic.py` -> `figures/mosaic_{line}.png`.
 
-Note: `kurtclean.pro`'s running kurtosis (sums of z**k) cancels
-catastrophically on raw counts and gives false hits, worst at band edges; the
-port computes each window's moments directly.
-
 
 ## Staged flagging (two-pass)
 

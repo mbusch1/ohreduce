@@ -343,12 +343,8 @@ def running_kurtosis(x, kw):
     the sample variance) of the 2*kw+1 channels centred on each channel; 0 at
     the edges, for windows holding a NaN, and for flat windows.
 
-    Computed directly about each window's own mean, NOT from running sums of
-    z**k as in kurtclean.pro's kc_runkurt: on raw counts the window's spread
-    is ~1e-4 of its offset from the band mean, and the expanded running-sum
-    formula cancels catastrophically (AGBT25A_129 s04: kurtosis 6137 at the
-    band edge where the direct value is < 1).  Compiled with numba when it is
-    installed (~30x faster), else numpy."""
+    The moments are computed about each window's own mean.  Compiled with
+    numba when it is installed (~30x faster), else numpy."""
     x = np.ascontiguousarray(x, dtype=float)
     if x.size < 2 * kw + 2 or np.isfinite(x).sum() < 2 * kw + 1:
         return np.zeros(x.size)

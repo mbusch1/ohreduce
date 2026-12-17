@@ -151,9 +151,8 @@ def test_merged_params():
 
 
 def test_running_kurtosis_is_exact_on_raw_count_scale():
-    """kc_runkurt's running-sum formula cancels catastrophically when the
-    window's spread is tiny relative to its offset from the band mean (raw
-    counts, band edges).  The port must match the direct value there."""
+    """running_kurtosis matches the directly computed value on a raw-count
+    bandpass, including at the band edges."""
     rng = np.random.default_rng(9)
     x = np.linspace(0, 1, 16384)
     bp = 7e8 * (1 - np.exp(-x / 0.003)) * (1 - np.exp(-(1 - x) / 0.003)) + 2.5e6

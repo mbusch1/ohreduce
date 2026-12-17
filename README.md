@@ -25,13 +25,12 @@ Contents:
 7. [Science analysis](#science-analysis)
 8. [Diagnostics and QA](#diagnostics-and-qa)
 9. [Running long reductions in parallel](#running-long-reductions-in-parallel)
-10. [Tests and real-data validation](#tests-and-real-data-validation)
+10. [Tests](#tests)
 11. [Common pitfalls](#common-pitfalls)
 12. [Noise estimates and off-line regions](#noise-estimates-and-off-line-regions)
 13. [Dysh compatibility](#dysh-compatibility)
 14. [Module reference](#module-reference)
-15. [Test catalogue](#test-catalogue)
-16. [Changelog](#changelog)
+15. [Changelog](#changelog)
 
 Projects that use it:
 
@@ -45,7 +44,6 @@ Projects that use it:
 Other documents:
 
     docs/QUICKSTART.md                           flowchart of intended usage + example commands
-    validation/agbt25a129/README.md              real-data check against GBTIDL
 
 Every module docstring starts with a **Usage** block; in Python,
 `help(ohreduce.calibrate)` prints it. Units throughout: K (antenna
@@ -245,7 +243,7 @@ re-testing, since one RFI-hit IF would otherwise pull every "rest" stack.
 ## Simple flagging (GBTIDL-style): the standard
 
 **Use this for new projects** (decided 2026-12-12 after the AGBT25A_129
-validation below). It is not the code default: a config without
+comparison below). It is not the code default: a config without
 `simple_flagging` or `staged_flagging` still runs the legacy path, so existing
 projects reproduce their products. Set `simple_flagging={}` in the config.
 
@@ -300,7 +298,7 @@ calibrate.reduce_sessions(cfg2, workers=8, overwrite=True)        # pass 2
 ```
 
 Cannot be combined with `staged_flagging`. On AGBT25A_129 IF1 (26 sessions,
-6.6 min per pass with 8 workers; `validation/agbt25a129/compare_simple.py`),
+6.6 min per pass with 8 workers),
 W against the GBTIDL reduction, two passes, session s25 left out of M31-3
 (`exclude_sessions=(("s25", "M31-3"),)`: its dense carrier comb inside the line
 window is seen in no other session, so neither pass can remove it):
@@ -313,8 +311,7 @@ window is seen in no other session, so neither pass can remove it):
 Simple minus staged is a median 0.7 sigma (OH1667) and 1.2 sigma (OH1665) of
 the classical W error; M31-6, M31-10 and M31-14 differ by 3-4 sigma through
 the baseline fit, not the flagging. No pointing has a blank channel in its
-integration window. Spectra and residuals:
-`validation/agbt25a129/plot_mosaic.py` -> `figures/mosaic_{line}.png`.
+integration window.
 
 
 ## Staged flagging (two-pass)
@@ -373,7 +370,7 @@ unchanged. Refilled channels have half the integration and are listed in a
 `*.prefold.npy` sidecar and the `n_chan_prefold` column of `{session}_flags.csv`.
 Stage 1 takes about twice as long. On AGBT25A_129 IF1 it refilled 16% of the masked channels and halved the NaN
 1 km/s channels in the OH integration windows; W moved by a median 0.04 (1667) and 0.11 (1665)
-sigma, max 1.1 sigma (`validation/agbt25a129/compare_prefold.py`). Off by default.
+sigma, max 1.1 sigma. Off by default.
 
 
 ## Look at the results
@@ -493,48 +490,25 @@ comparison is not part of the standard procedure (a single session has
 
 ## Running long reductions in parallel
 
-Sessions are independent, so stage 1 can be split across processes. Each
-AGBT25A_129 session takes about a minute and 1.6 GB of RAM. A driver that
-takes session numbers (like `validation/agbt25a129/run_stage1.py`):
+Sessions are independent, so stage 1 can run one process per session:
 
-```bash
-for w in 0 1 2 3; do
-  python validation/agbt25a129/run_stage1.py \
-      --sessions $(python -c "print(*[i for i in range(1, 27) if i % 4 == $w])") \
-      > logs/stage1_w$w.log 2>&1 &
-done
-wait
+```python
+calibrate.reduce_sessions(cfg, workers=8)   # fork; a failed session is reported, the others continue
 ```
 
-Run stages 2 and 3 once all sessions are cached.
-
-Or, in Python, `calibrate.reduce_sessions(cfg, workers=N)` (one process per
-session, `fork`; a failed session is reported and the others continue).
-Memory sets `N`: about 1-2 GB per worker.
+Each session takes about a minute and 1-2 GB of RAM per worker, so memory
+sets `workers`. Run stages 2 and 3 once all sessions are cached.
 
 
-## Tests and real-data validation
+## Tests
 
 ```bash
-cd ~/ohreduce
-pytest -q                          # whole suite, ~1 min
-pytest -q -m "not localdata"       # skip tests that need the AGBT19A_484 data tree
-pytest -q tests/test_regression_agbt19a484.py   # exact reproduction of 19A_484 products
-pytest -q --runxfail tests/test_review_*.py     # show the documented open issues failing
+pip install -e ".[test]"
+pytest -q -m "not localdata"       # synthetic-data tests, ~10 s
 ```
 
-- Status at 1.0.0: 251 passed, 12 xfailed. The 12 strict xfails document
-  11 review risks/nits and the open terminal-velocity edge question. A
-  strict xfail that starts passing fails the suite, as a reminder to remove
-  its marker.
-- `localdata` tests read `~/AGBT19A_484_outergalaxy`. The regression test
-  rebuilds every 19A_484 pre/post-baseline product from the frozen session
-  cache and requires them to match the reference products exactly.
-- `validation/agbt25a129/` re-reduces AGBT25A_129 from raw SDFITS and
-  compares it with an independent GBTIDL reduction; its README has the
-  commands and the 2026-11-24 result (OH1667 W correlation 0.92 with GBTIDL).
-
-A catalogue of every test file is at the end of this README.
+Tests marked `localdata` reproduce the author's AGBT19A_484 products and
+are skipped when that data tree is absent.
 
 
 ## Common pitfalls
@@ -1699,113 +1673,6 @@ Nested helper `stat(name_, fn)`: reduces posterior variable `name_` over
 the (chain, draw) dims with `fn` (e.g. median or std), giving a per-cloud array.
 
 
-## Test catalogue
-
-
-- tests/conftest.py -- `agbt19a484_cfg` fixture: the real AGBT19A_484
-  config for the regression tests; skips without the local data tree and
-  writes only to `Reduced_ohreduce_check/`.
-- tests/test_config.py -- ProjectConfig derived paths, last-line velocity
-  reference, construction-time validation, immutability; also provides
-  `make_cfg`, the minimal valid config used by other test modules.
-- tests/test_flagging.py -- `detect_bad_dumps` on synthetic noise: clean
-  waterfall unflagged, single-channel spike and broad transient flagged.
-- tests/test_scan_selector.py -- `select_scans`: no-op default, argument
-  pass-through, empty result = skip, int coercion.
-- tests/test_review_calibrate_config.py (new) -- config edge cases
-  (string paths, defaults, protect-window validation, raw_dirs, KeyError,
-  unhashable), stage-1 statistics and `_scan_waterfall`, topocentric mask
-  edges, `fs_throw_hz` parsing, cache naming, `_sources_scans`,
-  `_nan_fill_masked`, `_protect_mask_topo`, `_line_guard`,
-  `apply_recurring_carriers`, `build_global_catalogue`, `reduce_session`
-  orchestration with fakes, and the stage-1 config fingerprint warnings;
-  plus 2 strict xfails documenting review findings B-R2 and B-N1 (B-B1
-  and B-B2 are fixed and now pass).
-
-
-- `tests/test_staged_flagging.py` -- behaviour tests for every stage on
-  synthetic data: stage 2 cells vs steady features, stage 3 weights, stage 4
-  window/asymmetry/partner rules, fold images and ghost-wiggle suppression
-  (plus a regression on captured s19 M31-5 data,
-  `tests/data_s19_m31_5_stage4.npz`), recurrence and global catalogue,
-  stage 2b/2c, stage 5 stacking, stage 6 bursty vs steady, and the moment
-  diagnostic.
-- `tests/test_topocentric_rfi.py` -- `calibrate.topocentric_rfi_mask`
-  (carrier + fold ghosts, session-restricted entries) and
-  `calibrate.fs_throw_hz` (throw from SIG=T/F CRVAL1, None without both).
-- `tests/test_review_staged_flagging.py` (new, review) -- unit tests for
-  the previously untested helpers (stage-2 residual, moment transforms vs
-  scipy, `_dump_column_z`, `_partner_confirms`, `_is_fold_image`,
-  `_highpass`/`_cluster_fill` edges, empty/single-pol/band-edge cases) and
-  four `xfail(strict=True)` regressions for review findings A-R1-R4
-  (A-B1 is fixed; its stage-6 tests now pass).
-
-
-- tests/test_baseline.py: a broad 60 km/s signal survives the order-3
-  OLS baseline; ridge(lam=0) equals OLS; at order 8 the ridge recovers
-  closer to the truth than OLS.
-- tests/test_local_baseline.py: local_rebaseline removes a local
-  offset/slope, keeps line amplitude, leaves channels outside the window
-  and NaNs untouched, is a no-op with too few points, and has a sane
-  default core mask.
-- tests/test_extra_exclude.py: finalize(extra_exclude) masks the
-  channels and keeps them out of the fit; an all-False mask changes
-  nothing; postbaseline_all handles non-OH lines and use_csv_mask.
-- tests/test_flag_neg_in_protect.py: negative ghosts inside the window
-  are flagged only with flag_neg_in_protect, positive emission stays
-  protected, and finalize threads the cfg flag.
-- tests/test_artifacts.py: catalogue schema, provenance and window
-  validation, pairs, windows, and resolve_spectrum outcomes.
-- tests/test_dysh_compat.py: checked_average repair / leave-alone /
-  passthrough / empty; restore_lsrk_axis; frame_aware_average nan_policy
-  semantics and validation (fake spectra, no dysh needed).
-- tests/test_regression_agbt19a484.py (localdata): rebuilds AGBT19A_484
-  pre/postbaseline products from the frozen cache and requires exact
-  equality with the reference products; also a stage-1 smoke test.
-  It currently FAILS on 108+1_OH1612_II Ta_K.
-- tests/test_review_baseline_products.py: review tests covering
-  mad_sigma, ridge_polyfit, the protect-window guarantees (baseline and
-  flagger), smooth_decimate, offline_rms, finalize end to end,
-  stage2_channel_mask, the save_prebaseline/QA schemas, read_post,
-  load_cache filtering and pointing, combine exposure, frame_aware_average
-  weights and interpolation, and the artifact catalogue edge cases. Two
-  strict xfails document review findings C-R3 and C-R8 (C-B1-B4 are fixed
-  and now pass).
-
-
-- tests/test_fourier.py: a synthetic ripple is found at the correct delay,
-  it is removed by harmonic_filter, and a protected Gaussian survives the
-  filter (>= 98%).
-- tests/test_diagnostics_injection.py: baseline_study exposes the
-  injection parameters with their legacy defaults, and `_w` honours its
-  window.
-- tests/test_kinematics.py: v = 0 maps to R0, the Perseus value at l = 108
-  is correct, v -> R -> v round-trips, and outer-Galaxy distances are
-  positive.
-- tests/test_decompose_guard.py: the bayes_spec KeyError(0) case gives []
-  (needs bayes_spec).
-- tests/test_decompose_solution_group.py: component_rows prefers
-  solution_0 and falls back to posterior (needs xarray and arviz).
-- tests/test_analysis_offwindow.py: off-window rms regions in
-  default_off_kms, terminal, scaleheight and load_oh follow
-  cfg.protect_kms.
-- tests/test_analysis_smoke.py (localdata): characterisation against the
-  real AGBT19A_484 products and reference CSVs. The terminal-velocity
-  test is a strict xfail until the -130 km/s edge question is decided.
-- tests/test_review_analysis.py (new): hand-computed kinematics, OH column
-  density and the Sigma unit chain, the Haslam scaling, LTE ratios on
-  synthetic spectra, delay-axis units, scale-height recovery, NaN-aware
-  smoothing, and the W_WIN ceiling. It also holds 3 strict-xfail
-  regression tests for review findings D-R4, D-R7 and D-R8 (D-B1-B4 and
-  D-R1 are fixed and now pass).
-- tests/test_noise_estimator.py (new): pins the policy that every noise
-  sigma in the package is `baseline.mad_sigma` (a source scan rejects
-  np.std / hand-written 1.4826 factors), plus robustness to spikes, NaN
-  channels and a baseline offset.
-- tests/test_version.py: `ohreduce.__version__` equals `[project].version`
-  in pyproject.toml (skips outside a source checkout).
-
-
 ## Changelog
 
 ### 1.0.0 (2026-11-24), first stable release
@@ -1818,8 +1685,7 @@ the (chain, draw) dims with `fn` (e.g. median or std), giving a per-cloud array.
   short-scan sources, `diagnostics.ORDERS` restored.
 - AGBT19A_484 reference products regenerated with frame-aware averaging;
   the regression test passes exactly.
-- Real-data validation against GBTIDL on AGBT25A_129
-  (`validation/agbt25a129/`).
+- Real-data validation against GBTIDL on AGBT25A_129.
 - Every module docstring opens with a runnable Usage block; README
   rewritten around complete recipes.
 
@@ -1832,4 +1698,4 @@ secondary baseline, tutorial notebooks.
 
 ## Citation
 
-This work used ohreduce (Busch 2026), https://github.com/mpbusch/ohreduce (placeholder URL).
+This work used ohreduce (Busch 2026), https://github.com/mbusch1/ohreduce.

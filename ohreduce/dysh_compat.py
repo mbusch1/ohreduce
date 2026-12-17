@@ -12,8 +12,7 @@ dysh 1.0.1: Spectrum.average() rebuilds the output spectral axis from the
 (topocentric) SDFITS meta, silently discarding set_frame() conversions while
 _velocity_frame still claims the converted frame, so a repeat set_frame() is
 a no-op.  With align=True the flux is aligned to specs[0], whose axis is
-genuinely converted -- restoring that axis is exact.  Reference:
-dysh_average_frame_bug.pdf (M. P. Busch, 2026-07-14).
+genuinely converted -- restoring that axis is exact.
 
 Pipeline position: ``combine.combine_position`` averages through
 :func:`frame_aware_average`; :func:`checked_average` is the older

@@ -45,7 +45,6 @@ Projects that use it:
 Other documents:
 
     docs/QUICKSTART.md                           flowchart of intended usage + example commands
-    docs/dysh_average_frame_bug.pdf              the dysh 1.0.1 average() frame bug
     notebooks/README.md                          tutorial notebooks 01-09
     validation/agbt25a129/README.md              real-data check against GBTIDL
 
@@ -582,7 +581,7 @@ dysh 1.0.1's `Spectrum.average(align=True)` rebuilds every input's spectral
 axis from the topocentric SDFITS meta before aligning, so sessions are
 aligned topocentrically and narrow features land displaced by the sessions'
 VFRAME spread (1-4 km/s; a mispointed AGBT21A_088 scan produced a fake maser
-23 km/s away). See `docs/dysh_average_frame_bug.pdf`.
+23 km/s away).
 
 `ohreduce.dysh_compat` provides two workarounds:
 
@@ -1090,7 +1089,7 @@ which rebuilds the output axis from topocentric meta (discarding
 set_frame) and aligns inputs topocentrically. It is the only module
 allowed to touch dysh private attributes. combine uses
 frame_aware_average; checked_average is the older wrapper and is still
-exported from ohreduce/__init__.py. See docs/dysh_average_frame_bug.pdf.
+exported from ohreduce/__init__.py.
 
 #### DYSH_TESTED, AXIS_TOL_HZ, _version_warned
 DYSH_TESTED is the tuple of dysh versions checked ("1.0.1",).

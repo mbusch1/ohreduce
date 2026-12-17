@@ -3,7 +3,7 @@
 Turns raw GBT SDFITS observations of the 18-cm OH lines into calibrated,
 RFI-flagged, baseline-subtracted spectra (antenna temperature Ta, K) and
 then into science quantities.  Every public function takes a
-``ProjectConfig`` as its first argument; see README.md for a walk-through.
+``ProjectConfig`` as its first argument; see docs/GUIDE.md for a walk-through.
 
 Usage::
 

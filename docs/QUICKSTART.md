@@ -1,7 +1,7 @@
 # ohreduce quick start
 
 How a project is meant to use ohreduce, as one picture plus the commands. The full reference is the
-[README](../README.md); every module also prints its own usage with `help(ohreduce.<module>)`.
+[user guide](GUIDE.md); every module also prints its own usage with `help(ohreduce.<module>)`.
 
 ## Flowchart
 
@@ -97,7 +97,7 @@ myproject/
   reduction/
     __init__.py
     config.py      # CFG = ProjectConfig(project=..., sdfits_dir=..., reduced_dir=..., windows=..., ...)
-    run.py         # stage 1 loop, stage 2 loop, stage 3 (README: "Reduce a project: the full recipe")
+    run.py         # stage 1 loop, stage 2 loop, stage 3 (GUIDE: "Reduce a project: the full recipe")
 ```
 
 **Run the reduction from the project directory**
@@ -108,7 +108,7 @@ $P -m reduction.run                           # stages 1-3; already-cached sessi
 ```
 
 **New project: use the standard (simple) flagging.** Put `simple_flagging={}` in the `ProjectConfig`
-(README "Simple flagging (GBTIDL-style): the standard"); a config without it runs the legacy path. Stage 1
+(GUIDE "Simple flagging (GBTIDL-style): the standard"); a config without it runs the legacy path. Stage 1
 for all sessions, 8 in parallel:
 
 ```bash
@@ -141,7 +141,7 @@ $P -c "from reduction.config import CFG; from ohreduce import products; \
 v, t = products.read_post(CFG, '108+1', 'OH1667'); print(len(v), 1e3 * t.max(), 'mK')"
 ```
 
-**RRL windows** (radio recombination lines; README "RRL windows: per-line protect ranges")
+**RRL windows** (radio recombination lines; GUIDE "RRL windows: per-line protect ranges")
 
 An IF tuned to a C(n)alpha line also holds He(n)alpha (+27.4 km/s on the C axis) and H(n)alpha (+149.5 km/s, broad).
 Give the RRL IFs their **own** ProjectConfig with its own `reduced_dir`, rest frequencies from `ohreduce.rrl` (not the

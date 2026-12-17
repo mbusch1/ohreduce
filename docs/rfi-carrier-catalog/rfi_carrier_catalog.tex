@@ -1,0 +1,248 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx,booktabs,longtable,array,hyperref,xcolor,amsmath,amssymb}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue!50!black,citecolor=black}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\title{RFI carriers found by ohreduce's staged flagging,\\ cross-matched with known L-band emitters}
+\author{ohreduce: AGBT25A\_129, AGBT24B\_320 and Eos}
+\date{2026-12-09}
+\begin{document}
+\maketitle
+
+\section*{Summary}
+Three projects were reduced with ohreduce's staged flagging (\texttt{cfg.staged\_flagging=True}). Their
+carrier detections were collected (stage 4 on every session average, and stage 5 on epoch stacks where
+available) and clustered in topocentric sky frequency into \textbf{716 carriers}. A carrier here is a
+cluster flagged in at least two sessions or in an epoch stack, the pipeline's own stage-6 rule. Each
+carrier was then compared with the allocations and published frequencies of known emitters, with
+frequency-switching (FSW) ghosts (O'Neil 2002), with carriers of the other two projects, and with a 100\,kHz
+frequency grid.
+\begin{itemize}\itemsep1pt
+\item \textbf{Frequency-switching ghosts are a large share of the catalogue.} Pairs of an opposite-sign carrier and a carrier exactly one throw
+  (4.000\,MHz) away occur 18 times in AGBT25A\_129 and 18 times in Eos, against 2.6 and 0.7 expected by chance. In total,
+  225 carriers are labelled as the negative frequency-switching ghost (``ghost'') of another catalogued carrier, and 153
+  more are negative ghosts of emitters lying just above the observed band (``oob ghost'', out-of-band ghost), mostly in AGBT24B\_320.
+\item \textbf{Known external emitters} account for most of the remaining carriers (220 labelled ``band''). The 1612\,MHz band holds Iridium
+  (1616--1626.5\,MHz) and its ghosts at 1614--1618\,MHz. In the main-line band, the Inmarsat/MSS aeronautical
+  uplink (to 1660.5\,MHz) is dense in all three projects. The 1720\,MHz band holds carriers in the AWS-1 mobile-uplink
+  allocation.
+\item \textbf{Carriers recurring across projects.} Eleven frequencies are matched in two projects at the same topocentric frequency
+  (within 2.5\,kHz), well above the local chance rate. Three of them are in the 1720\,MHz band: 1721.207, 1723.108 and 1725.211\,MHz,
+  each seen in both AGBT25A\_129 and Eos. 1725.21\,MHz falls in the unidentified 1724--1726\,MHz source of the GBT's 2003
+  L-band RFI table, so this emitter has been at a fixed frequency for more than two decades. 1721.207\,MHz lies inside the
+  1720\,MHz radio-astronomy footnote band, at $-118$\,km/s on the OH 1720 axis.
+\item \textbf{The radio-astronomy band 1660--1670\,MHz is not clean.} It holds 272 of the main-line-band carriers.
+  Four of them recur across projects (1663.745, 1663.800, 1664.139 and 1666.643\,MHz). A comb of carriers within
+  0.3\,kHz of 100\,kHz multiples (1662.0--1664.2\,MHz) appears in AGBT25A\_129 and AGBT24B\_320: 7 per project against 2.4--3.5 expected by chance.
+  This is a candidate internal (site or instrument) spur family. 94 positive carriers have no
+  identification; the most recurrent are listed in Table~\ref{tab:unident}.
+\item \textbf{Caveat for AGBT24B\_320:} 17 deep negative ``carriers'' ($z<-10$) lie inside the protected
+  range near OH 1665 and 1667 (Table~\ref{tab:absorb}). Toward the Galactic Centre these may be real OH absorption that stage 4 flagged.
+  They should be checked against the science spectra before the catalogue is used to mask anything.
+\end{itemize}
+
+\section{Data and method}
+\textbf{Inputs.} For each project, the pass-1 stage-4 candidate files \texttt{\{session\}\_carrier\_candidates.csv} were used
+(one row per flagged channel, with topocentric frequency, significance $z$, polarization and whether the channel lies in the protected
+range). The stage-5 epoch-stack table was added where it exists (Eos). Only rows the pipeline flagged were kept.
+\begin{center}\small
+\begin{tabular}{lllll}\toprule
+project & cache used & sessions & IFs & topocentric coverage (MHz, common to all sessions)\\\midrule
+AGBT25A\_129 & \texttt{Reduced\_staged5/cache} & 26 & 0, 1, 2 & 1607.03--1623.77, 1656.08--1672.82, 1710.13--1726.87\\
+AGBT24B\_320 & \texttt{Reduced\_pass1/*/cache} & 25 & 1 & 1655.21--1671.80\\
+Eos & \texttt{Reduced\_ohreduce/cache} & 30 & 1, 2 & 1656.25--1672.96, 1710.30--1727.02\\\bottomrule
+\end{tabular}\end{center}
+All three use in-band frequency switching (O'Neil 2002). After the fold, a carrier at fixed sky frequency appears positive at its own frequency and as a negative ghost one throw away. The 4.000\,MHz throw is confirmed in the data by the excess of opposite-sign pairs at
+exactly that offset (Table~\ref{tab:chance}). Channels are 1.03\,kHz wide.
+
+\textbf{Carriers.} Flagged rows were sorted in frequency and clustered by single linkage with a 1.5\,kHz gap, the rule of
+\texttt{staged\_flagging.global\_carrier\_catalogue}. A cluster is a carrier if it was flagged in $\ge2$ sessions or in an epoch stack.
+For each carrier the catalogue gives:
+\begin{itemize}\itemsep1pt
+\item its median frequency and its span; a wandering or Doppler-shifted emitter gives a wide span;
+\item the number of sessions it was flagged in;
+\item the median $z$; negative values come from frequency-switching ghosts;
+\item the fraction of its rows inside the protected range.
+\end{itemize}
+Broadband emitters chain into one wide cluster: most of the Iridium band in AGBT25A\_129 IF0 is a single carrier spanning 1618--1623\,MHz.
+
+\textbf{Cross-match tests.} Each carrier gets one label, assigned in this order:
+\begin{enumerate}\itemsep1pt
+\item \emph{ghost}: negative, with an opposite-sign carrier whose span contains $f\pm4.000$\,MHz (1.5\,kHz tolerance). It is the
+  frequency-switching ghost of that carrier.
+\item \emph{oob ghost} (out-of-band ghost): negative, unpaired, and $f+4$\,MHz lies above the top of the observed band. It is the frequency-switching ghost of an emitter
+  seen only in the reference phase; its known-band match is made at $f+4$\,MHz. Within AGBT25A\_129 and Eos the pairs show the negative member 4\,MHz \emph{below} the positive one (34 of 40
+  pairs), which fixes this direction. AGBT24B\_320 has too few pairs to confirm it.
+\item \emph{band}: inside the allocation or published frequency range of a known emitter (Table~\ref{tab:known}).
+\item \emph{100k}: within 0.5\,kHz of a multiple of 100\,kHz, a candidate internal spur.
+\item --- : unidentified.
+\end{enumerate}
+Independently of the label, every carrier is checked for a match in another project (same topocentric frequency within 2\,kHz),
+for lying in a radio-astronomy band, and for lying within 300\,km/s of an OH line, using the topocentric frequency as an
+approximate LSR frequency.
+
+\textbf{Chance rates.} Each test was repeated at offsets where no real match is expected:
+\begin{itemize}\itemsep1pt
+\item \emph{ghost pairs}: offsets of 3.5--4.5\,MHz, excluding $4.00\pm0.02$\,MHz. This uses centre-to-centre matching, because the
+  chained Iridium block in AGBT25A\_129 IF0 makes span matching succeed at almost any offset.
+\item \emph{cross-project matches}: frequency shifts of 5--50\,kHz, plus a per-carrier expectation from the local density of the
+  other projects' carriers within $\pm250$\,kHz (column ``expected'' in the CSV).
+\item \emph{100\,kHz grid}: the analytic rate, $2\times0.5\,\mathrm{kHz}/100\,\mathrm{kHz}=1\%$ per carrier.
+\end{itemize}
+
+\section{Known emitters}
+\begin{table}[h]\small\centering
+\caption{Known emitters and allocations used for the cross-match (topocentric sky frequency). Code = label in the catalogue.}\label{tab:known}
+\begin{tabular}{p{1.1cm}p{2.6cm}p{7.2cm}p{3.6cm}}\toprule
+code & MHz & emitter & reference\\\midrule
+GLO & 1597.55--1605.89 & GLONASS L1 FDMA, $1602+0.5625k$\,MHz, $k=-7\ldots+6$, $\pm0.511$\,MHz main lobe & Navipedia [1]\\
+GLO$_{03}$ & 1602--1609 & GLONASS as observed at the GBT & GBT L-band RFI table, 2003 [2]\\
+GS & 1610--1618.725 & Globalstar MSS uplink (Earth-to-space) & NTIA compendium [3]\\
+IRD & 1616--1626.5 & Iridium: duplex 1616--1626 (240 channels, $1616+0.0208333(2n-1)$\,MHz), simplex/ring alert 1626--1626.5 (ring alert 1626.2708) & ICAO / Iridium documents [4]; GBT 2003 [2]\\
+MSS & 1626.5--1660.5 & MSS uplink, Inmarsat; aeronautical AMS(R)S 1646.5--1660.5 (aircraft terminals) & NTIA compendium [5]\\
+MET & 1668.4--1700 & Meteorological aids (radiosondes, ``1680\,MHz band''); NWS radiosondes 1675--1683 & ITU-R RS.1165 [6]; NWS [7]\\
+DCPR & 1679.7--1680.4 & GOES-R data collection downlink & NOAA [8]\\
+GRB & 1681.15--1692.05 & GOES-R Rebroadcast, 1686.6 centre & NOAA [8]\\
+HRPT & 1696--1709 & POES HRPT 1698/1702.5/1707, Metop AHRPT 1701.3, FY-3 1704.5 & WMO OSCAR, EUMETSAT [9]\\
+AWS3 & 1695--1710 & AWS-3 unpaired mobile uplink (shared with MetSat) & FCC/NTIA [10]\\
+AWS1 & 1710--1755 & AWS-1 mobile uplink (handsets) & FCC [10]\\
+U$_{03}$ & 1724--1726 & strong source of unknown origin in the GBT 2003 table & [2]\\\midrule
+RA & 1610.6--1613.8, 1660--1670, 1718.8--1722.2 & radio-astronomy bands (context only, not an identification) & \\\bottomrule
+\end{tabular}\end{table}
+Only GLONASS, Globalstar, Iridium, MSS uplink, MetAids and AWS-1 overlap the observed bands. GOES DCPR, GOES GRB and HRPT fall in the gap
+between 1673 and 1710\,MHz and can only appear as out-of-band ghosts. The GBO's current RFI database (\url{https://rfi.gb.nrao.edu/}) requires an
+NRAO login and was not consulted. Its 2022 L-band scan exists only as a picture, so the newest machine-readable GBT list is from 2003.
+
+\section{Results}
+\begin{table}[h]\small\centering
+\caption{Carriers per project and IF by label; ``RA'' = carriers inside a radio-astronomy band (any label).}\label{tab:summary}
+\begin{tabular}{lrrrrrrrr}\toprule
+project & IF & carriers & band & ghost & oob ghost & 100k & --- & RA\\\midrule
+\input{tables/summary.tex}\end{tabular}\end{table}
+
+\begin{table}[h]\small\centering
+\caption{Observed counts and chance expectations of the three coincidence tests.}\label{tab:chance}
+\begin{tabular}{lrrrrrr}\toprule
+ & \multicolumn{2}{c}{ghost pairs at 4.000 MHz} & \multicolumn{2}{c}{in another project} & \multicolumn{2}{c}{on 100 kHz grid}\\
+project & obs. & chance & obs. & chance & obs. & chance\\\midrule
+\input{tables/chance.tex}\end{tabular}\end{table}
+Ghost pairs are highly significant in AGBT25A\_129 and Eos. Cross-project matches as a whole are near the chance level, because most
+fall in the crowded MSS-uplink region. The individual matches in sparse regions are significant, however
+(Table~\ref{tab:xproj}; local expectation $<0.1$ each, summed 0.6). The 100\,kHz grid excess comes from the 1662--1664.2\,MHz comb
+(Table~\ref{tab:round}).
+
+\begin{figure}[p]\centering
+\includegraphics[width=\textwidth]{fig_range0.pdf}\\[4pt]
+\includegraphics[width=\textwidth]{fig_range1.pdf}
+\caption{Carriers in the 1612\,MHz band (top) and the OH main-line band (bottom). Each stem is one carrier; its height is the fraction
+of that project's sessions in which it was flagged. Filled markers have positive $z$, open markers negative $z$ (frequency-switching ghosts). Horizontal bars show
+the frequency span of carriers wider than 30\,kHz. Grey boxes are known emitters, hatched boxes radio-astronomy bands, and dashed lines the observed band edges.}
+\label{fig:bands}\end{figure}
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{fig_range2.pdf}
+\caption{As Fig.~\ref{fig:bands}, for the 1720\,MHz band.}\label{fig:1720}\end{figure}
+
+\subsection{1612\,MHz band (AGBT25A\_129 IF0)}
+The band is dominated by \textbf{Iridium}: one chained carrier spans 1618--1623\,MHz and is flagged in every session. Dense negative
+carriers between 1614 and 1618\,MHz are its frequency-switching ghosts, which are $f+4$\,MHz inside the Iridium block (159 ghosts). Iridium carriers do not
+fall on the 41.667\,kHz channel grid: their offsets from the nearest channel centre are uniform over $\pm20.8$\,kHz (rms 11.8\,kHz, against 12.0\,kHz
+for a uniform distribution). The satellites' Doppler shift ($\lesssim\pm40$\,kHz) smears the grid, so the channel test cannot identify individual
+Iridium channels. A few weak carriers at 1608.4--1611.5\,MHz sit just above GLONASS L1 and inside the range the GBT recorded for GLONASS in 2003.
+Eight carriers lie in the 1610.6--1613.8\,MHz radio-astronomy band, mostly Iridium ghosts.
+
+\subsection{OH main-line band (IF1, all three projects)}
+\textbf{Below 1660.5\,MHz}, all three projects show a dense set of carriers in the MSS uplink band (Inmarsat aeronautical AMS(R)S).
+These are transmissions from aircraft terminals: wide spans and many sessions.
+
+\textbf{1660--1670\,MHz (radio astronomy)} holds 272 carriers. Most of them are ghosts of MSS-uplink carriers, out-of-band ghosts, or, in AGBT24B\_320,
+the deep negative features of Table~\ref{tab:absorb}. Some, however, are positive, recur and have no identification (Table~\ref{tab:unident}).
+Three groups stand out:
+\begin{itemize}\itemsep1pt
+\item a \textbf{100\,kHz comb}: 1662.0, 1662.2 and 1663.2\,MHz in AGBT25A\_129, and 1663.8, 1663.9, 1664.0 and 1664.2\,MHz in AGBT24B\_320, all within
+  0.3\,kHz of the grid. 1663.80\,MHz is seen in both projects. This points to an internal clock harmonic rather than an external emitter;
+\item \textbf{cross-project carriers} at 1663.745 (Eos 22/30 sessions), 1664.139 and 1666.643\,MHz (Eos 20/30 sessions). Each is seen in two projects
+  at the same topocentric frequency;
+\item the most recurrent unidentified carriers, all in Eos and AGBT25A\_129, flagged in 70--90\% of sessions (1661.57, 1666.12, 1666.42, 1666.67 and 1668.14\,MHz).
+\end{itemize}
+In AGBT24B\_320, whose band ends at 1671.8\,MHz, 149 negative carriers at 1668.2--1670.8\,MHz are labelled out-of-band ghosts of emitters at 1672.2--1674.8\,MHz.
+That range is in the MetAids allocation, just below the NWS radiosonde channels. Two of them (1670.518 and 1670.779\,MHz) coincide with \emph{positive}
+in-band carriers in Eos. Either the out-of-band ghost interpretation is wrong for these two, or the two projects' ghost signs differ; the
+direction of the ghost depends on which switching phase dysh treats as the signal. See Sect.~\ref{sec:caveats}.
+
+\subsection{1720\,MHz band (IF2: AGBT25A\_129 and Eos)}
+The band lies in the AWS-1 mobile-uplink allocation, and few carriers are found. Three narrow carriers recur in both projects at fixed topocentric
+frequency: \textbf{1721.207, 1723.108 and 1725.211\,MHz} (Table~\ref{tab:xproj}). 1723.108\,MHz is flagged in 22 of 26 AGBT25A\_129 sessions. 1725.211\,MHz
+lies in the 1724--1726\,MHz source of unknown origin in the GBT's 2003 table. A fixed frequency over years and over two projects suggests a stationary
+transmitter rather than handsets, which would hop between channels. 1721.207\,MHz is inside the 1720\,MHz radio-astronomy band, at $-118$\,km/s on the OH 1720
+axis. It matters for any 1720\,MHz science at that velocity.
+
+\begin{table}[h]\small\centering
+\caption{Carriers matched in two projects at the same topocentric frequency (within 2.5\,kHz). Rows include every match
+within 2.5\,kHz of one whose local chance expectation is $<0.1$. Entries: project, sessions flagged/total, ($z$, label).}\label{tab:xproj}
+\begin{tabular}{lp{8.2cm}l}\toprule
+MHz & seen in & identification\\\midrule
+\input{tables/xproj.tex}\end{tabular}\end{table}
+
+\begin{table}[h]\small\centering
+\caption{Carriers within 0.5\,kHz of a multiple of 100\,kHz.}\label{tab:round}
+\begin{tabular}{lrrrrl}\toprule
+project & MHz & offset (kHz) & sessions & $z$ & label\\\midrule
+\input{tables/round.tex}\end{tabular}\end{table}
+
+\begin{table}[h]\small\centering
+\caption{The 25 most recurrent unidentified positive carriers (of 94). ``RA'' = inside a radio-astronomy band; the last
+column gives the velocity on the nearest OH line's axis when it is within 300\,km/s (topocentric approximation).}\label{tab:unident}
+\begin{tabular}{lrrrrrlrl}\toprule
+project & IF & MHz & span (kHz) & sessions & $z$ & RA & 100k off. & near OH line\\\midrule
+\input{tables/unident.tex}\end{tabular}\end{table}
+
+\section{Caveats}\label{sec:caveats}
+\begin{itemize}\itemsep2pt
+\item \textbf{Possible astrophysical features (AGBT24B\_320).} Table~\ref{tab:absorb} lists the deep negative carriers ($z<-10$) whose rows lie mostly
+  inside the protected range. They cluster at 1664.6--1665.9\,MHz (OH 1665 at $+148$ to $-81$\,km/s) and 1668.2--1668.6\,MHz (OH 1667 at $-157$ to $-227$\,km/s).
+  For Galactic-Centre lines of sight these velocities are plausible for OH absorption. They were flagged in only 2--11 of 25 sessions,
+  and they are deeper than any other carrier. Check whether the final products mask these channels. AGBT25A\_129's 1666.495\,MHz (22/26 sessions, $z=-12.9$) has no such
+  interpretation: M31 lies at negative velocities, and this would be $+155$\,km/s.
+\item \textbf{Ghost direction.} The out-of-band ghost label assumes that the negative ghost lies 4\,MHz \emph{below} its source. That holds for 34 of 40 pairs
+  in AGBT25A\_129 and Eos, but is unconfirmed in AGBT24B\_320, where the two signs at 1670.52 and 1670.78\,MHz disagree with Eos.
+\item \textbf{Clustering.} A 1.5\,kHz linking gap chains broadband or wandering emitters into single wide clusters (Iridium, MSS uplink), and can split one emitter
+  that drifts between sessions into several. Carrier counts are therefore indicative, not counts of transmitters.
+\item \textbf{Identification is by allocation.} ``band'' means the frequency lies in a known emitter's allocation or published range, not that the emitter was
+  identified from its signal. Times and sky positions of the detections were not used.
+\item \textbf{Pass-1 detections.} AGBT24B\_320 uses its pass-1 caches, which are what its stage-6 catalogue was built from. The final caches differ by 7\% in rows.
+\end{itemize}
+
+\begin{table}[h]\small\centering
+\caption{Deep negative carriers ($z<-10$) mostly inside the protected range: possible astrophysical absorption.}\label{tab:absorb}
+\begin{tabular}{lrrrrl}\toprule
+project & MHz & sessions & $z$ & frac.\ protected & nearest OH line\\\midrule
+\input{tables/absorb.tex}\end{tabular}\end{table}
+
+\section*{References}
+\small
+[1] ESA Navipedia, GLONASS Signal Plan, \url{https://gssc.esa.int/navipedia/index.php/GLONASS_Signal_Plan}\par
+[2] G.~Langston, Green Bank L-band RFI (2003 Feb 21), \url{https://www.gb.nrao.edu/~glangsto/rfi/lband}\par
+[3] NTIA Federal Spectrum Use Compendium, 1610.6--1613.8 and 1613.8--1626.5\,MHz, \url{https://www.ntia.gov/files/ntia/publications/compendium/1613.80-1626.50_01MAY15.pdf}\par
+[4] ICAO ACP Iridium AMS(R)S technical manual, \url{https://www.icao.int/safety/acp/Inactive\%20working\%20groups\%20library/ACP-WG-M-Iridium-1/IRD-SWG01-WP05-Draft\%20Iridium\%20AMS(R)S\%20Tech\%20Manual\%20092005.pdf}; Signal Identification Wiki, Iridium, \url{https://sigidwiki.com/wiki/Iridium}\par
+[5] NTIA Compendium, 1626.5--1660\,MHz, \url{https://www.ntia.gov/files/ntia/publications/compendium/1626.50-1660.00_01SEP14.pdf}\par
+[6] ITU-R Recommendation RS.1165-3, \url{https://www.itu.int/dms_pubrec/itu-r/rec/rs/R-REC-RS.1165-3-201812-I!!PDF-E.pdf}\par
+[7] NWS Radiosonde Replacement System overview, \url{https://www.weather.gov/upperair/rrs_overview}\par
+[8] NOAA GOES-R GRB and DCS frequencies, \url{https://noaasis.noaa.gov/GOES/GRB/grb.html}; \url{https://noaasis.noaa.gov/pdf/Wallops_CDAS_Updates.pdf}\par
+[9] WMO OSCAR (NOAA-17, Metop-B), \url{https://space.oscar.wmo.int/satellites/view/metop-b}; EUMETSAT Metop direct readout, \url{https://www-cdn.eumetsat.int/files/2020-04/pdf_td18_metop_a_direct_read.pdf}\par
+[10] FCC AWS-1 and AWS-3 band plans, \url{https://www.fcc.gov/sites/default/files/wireless/services/aws/data/AWS1bandplan.pdf}, \url{https://www.FCC.gov/sites/default/files/wireless/services/aws/data/AWS3bandplan.pdf}\par
+[11] K.~O'Neil 2002, \emph{Single Dish Calibration Techniques at Radio Wavelengths}, in ASP Conf.\ Ser.\ 278, Single-Dish Radio Astronomy: Techniques and Applications, ed.\ S.~Stanimirovi\'c et al., 293; \url{https://arxiv.org/abs/astro-ph/0203001}
+
+\clearpage
+\appendix
+\section{Full catalogue}
+Sorted by frequency. Columns: centre (MHz), span (kHz), project, IF, sessions flagged/total, median $z$, label, known-emitter codes (Table~\ref{tab:known};
+for out-of-band ghosts, at the source frequency), and notes. The notes give other projects with a match, the source frequency of an out-of-band ghost (``src''), the positive partner of a ghost (``of''),
+``RA'' for a radio-astronomy band and ``prot'' for mostly inside the protected range. Machine-readable: \texttt{carriers\_crossmatched.csv}.
+{\scriptsize
+\begin{longtable}{rrlrrrlll}
+\toprule
+MHz & kHz & proj & IF & sess & $z$ & label & codes & notes\\\midrule\endhead
+\bottomrule\endfoot
+\input{tables/catalog.tex}
+\end{longtable}}
+\end{document}

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+notebooks/_work/
+.ipynb_checkpoints/
+# Validation run outputs (large, regenerable)
+validation/*/Reduced*/
+validation/*/Recipe*/
+validation/*/logs/
+
+# Prototype intermediate products (large, regenerable)
+prototypes/**/*.pkl
+prototypes/**/*.log

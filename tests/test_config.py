@@ -9,6 +9,7 @@ span, missing sdfits_dir), and the instance is immutable.
 ``make_cfg`` is also imported by other test modules as the minimal valid
 config factory.
 """
+
 from pathlib import Path
 import pytest
 from ohreduce.config import ProjectConfig
@@ -50,9 +51,11 @@ def test_derived_paths(tmp_path):
 def test_ref_restfreq_uses_last_line(tmp_path):
     """Every IF of a two-line window is velocity-referenced to its last line."""
     # Setup: the shared OH main-line IF pair, 1667 listed last.
-    cfg = make_cfg(tmp_path, windows={
-        "IF12": {"ifnums": [1, 2], "lines": ["OH1665", "OH1667"]}},
-        restfreqs={"OH1665": 1.66540184e9, "OH1667": 1.66735903e9})
+    cfg = make_cfg(
+        tmp_path,
+        windows={"IF12": {"ifnums": [1, 2], "lines": ["OH1665", "OH1667"]}},
+        restfreqs={"OH1665": 1.66540184e9, "OH1667": 1.66735903e9},
+    )
     # Assert: both IFs report the OH 1667 rest frequency [Hz].
     assert cfg.ref_restfreq(1) == 1.66735903e9
     assert cfg.ref_restfreq(2) == 1.66735903e9
@@ -62,8 +65,9 @@ def test_missing_restfreq_rejected(tmp_path):
     """A window line without a restfreqs entry fails at construction."""
     # The error must name the line that lacks a rest frequency.
     with pytest.raises(ValueError, match="OH1665"):
-        make_cfg(tmp_path, windows={
-            "IF0": {"ifnums": [0], "lines": ["OH1665"]}})
+        make_cfg(
+            tmp_path, windows={"IF0": {"ifnums": [0], "lines": ["OH1665"]}}
+        )
 
 
 def test_protect_inside_analysis(tmp_path):

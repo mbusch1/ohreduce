@@ -24,9 +24,10 @@ Modules, in pipeline order:
   diagnostics, fourier, artifacts   QA: baseline-order study, ripple
                    diagnostic, known-artifact catalogue
 """
+
 __version__ = "1.0.0"
 
 # Re-export the two names most user scripts need, so they can write
 # ``from ohreduce import ProjectConfig, checked_average``.
-from .config import ProjectConfig            # noqa: F401
-from .dysh_compat import checked_average     # noqa: F401
+from .config import ProjectConfig  # noqa: F401
+from .dysh_compat import checked_average  # noqa: F401

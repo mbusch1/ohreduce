@@ -36,6 +36,7 @@ use ``frame_aware_average`` instead of dysh's topocentric
 ``average(align=True)``; 2026-11-24 fixed the pointing check and the
 exposure sum (review C-B2-B4).
 """
+
 from __future__ import annotations
 
 import pickle
@@ -84,7 +85,9 @@ def load_cache(cfg, name, ifnums, plnum):
         # Excluded (session, position): skip it, and say so.
         session = cp.name.split("_", 1)[0]
         if (session, name) in excluded:
-            print(f"  {name}: {session} if{ifnum}_pl{plnum} excluded by cfg.exclude_sessions")
+            print(
+                f"  {name}: {session} if{ifnum}_pl{plnum} excluded by cfg.exclude_sessions"
+            )
             continue
         # Each payload is one session's pickled spectrum plus its QA counts.
         with open(cp, "rb") as f:
@@ -106,17 +109,21 @@ def load_cache(cfg, name, ifnums, plnum):
         keep = sep <= POINTING_TOL_ARCMIN
         # Tied groups that disagree: one survives, so say which.
         if any(not keep[i] for i in best):
-            print(f"  !! {name}: pointing conflict between equally sized "
-                  f"groups of payloads; keeping the group of "
-                  f"{out[ref]['session']} (RA {ra[ref]:.3f}, Dec {dec[ref]:.3f})")
+            print(
+                f"  !! {name}: pointing conflict between equally sized "
+                f"groups of payloads; keeping the group of "
+                f"{out[ref]['session']} (RA {ra[ref]:.3f}, Dec {dec[ref]:.3f})"
+            )
         # Report every dropped payload so the loss is visible in the log.
         for p, s, k in zip(out, sep, keep):
             # Payload kept (within POINTING_TOL_ARCMIN): nothing to report.
             if not k:
-                print(f"  !! {name}: dropping {p['session']} if?_pl{plnum} "
-                      f"payload pointed {s:.0f}' away "
-                      f"(RA {p['spec'].meta['CRVAL2']:.3f}, "
-                      f"Dec {p['spec'].meta['CRVAL3']:.3f})")
+                print(
+                    f"  !! {name}: dropping {p['session']} if?_pl{plnum} "
+                    f"payload pointed {s:.0f}' away "
+                    f"(RA {p['spec'].meta['CRVAL2']:.3f}, "
+                    f"Dec {p['spec'].meta['CRVAL3']:.3f})"
+                )
         out = [p for p, k in zip(out, keep) if k]
     return out
 
@@ -164,14 +171,23 @@ def combine_position(cfg, name, window, plnums=(0, 1), verbose=True):
         per_session = {}
         for p in payloads:
             per_session.setdefault(p["session"], []).append(p["exposure"])
-        exposure[plnum] = float(sum(np.nanmean(v) for v in per_session.values()))
+        exposure[plnum] = float(
+            sum(np.nanmean(v) for v in per_session.values())
+        )
         # QA row (schema frozen): n_session_spectra counts payloads, so it
         # is 2x the session count for a duplicate-IF window.
-        qa.append(dict(name=name, window=window, plnum=plnum,
-                       pol=cfg.pol_name[plnum], n_session_spectra=len(specs),
-                       exposure_s=exposure[plnum],
-                       n_int=int(np.nansum([p["n_int"] for p in payloads])),
-                       n_flagged=int(np.nansum([p["n_flagged"] for p in payloads]))))
+        qa.append(
+            dict(
+                name=name,
+                window=window,
+                plnum=plnum,
+                pol=cfg.pol_name[plnum],
+                n_session_spectra=len(specs),
+                exposure_s=exposure[plnum],
+                n_int=int(np.nansum([p["n_int"] for p in payloads])),
+                n_flagged=int(np.nansum([p["n_flagged"] for p in payloads])),
+            )
+        )
     # No pol had any cached spectra: nothing to combine for this window.
     if not per_pol:
         raise RuntimeError(f"No cached spectra for {name} {window}")
@@ -180,15 +196,25 @@ def combine_position(cfg, name, window, plnums=(0, 1), verbose=True):
     # the interpolation reference, so its axis becomes the output axis).
     pol_specs = [per_pol[p] for p in sorted(per_pol)]
     policy = "any" if getattr(cfg, "staged_flagging", False) else "skip"
-    stokes_i = frame_aware_average(pol_specs, weights="tsys", nan_policy=policy)
+    stokes_i = frame_aware_average(
+        pol_specs, weights="tsys", nan_policy=policy
+    )
 
     # One summary line per pol: payload count, exposure (h), dump flagging.
     if verbose:
         # Print one line per pol from the frozen QA rows.
         for row in qa:
-            print(f"  {name} {window} {row['pol']}: "
-                  f"{row['n_session_spectra']} session spectra, "
-                  f"exp={row['exposure_s']/3600:.2f}h, "
-                  f"{row['n_flagged']}/{row['n_int']} dumps flagged")
-    return dict(per_pol=per_pol, stokes_i=stokes_i, exposure=exposure,
-                qa=qa, window=window, name=name)
+            print(
+                f"  {name} {window} {row['pol']}: "
+                f"{row['n_session_spectra']} session spectra, "
+                f"exp={row['exposure_s']/3600:.2f}h, "
+                f"{row['n_flagged']}/{row['n_int']} dumps flagged"
+            )
+    return dict(
+        per_pol=per_pol,
+        stokes_i=stokes_i,
+        exposure=exposure,
+        qa=qa,
+        window=window,
+        name=name,
+    )

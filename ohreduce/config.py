@@ -33,6 +33,7 @@ Usage::
 
 The class docstring lists every field, required and optional.
 """
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -121,6 +122,7 @@ class ProjectConfig:
     --------------------------------------------------------------------
     See the comment above each field below.
     """
+
     # -- required: project identity and paths (see class docstring) -------
     project: str
     sdfits_dir: Path
@@ -248,14 +250,19 @@ class ProjectConfig:
         object.__setattr__(self, "reduced_dir", Path(self.reduced_dir))
         # Only the two fills stage2_channel_mask knows.
         if self.combined_mask_fill not in ("median", "interp"):
-            raise ValueError("combined_mask_fill must be 'median' or 'interp', "
-                             f"got {self.combined_mask_fill!r}")
+            raise ValueError(
+                "combined_mask_fill must be 'median' or 'interp', "
+                f"got {self.combined_mask_fill!r}"
+            )
         # The simple and staged stage-1 paths are alternatives.
         if self.simple_flagging is not None and self.staged_flagging:
-            raise ValueError("simple_flagging and staged_flagging cannot both be on")
+            raise ValueError(
+                "simple_flagging and staged_flagging cannot both be on"
+            )
         # Unknown simple_flagging keys fail here, not mid-reduction.
         if self.simple_flagging is not None:
             from .simple import merged_params
+
             merged_params(self.simple_flagging)
         # Fail early on a wrong data path rather than deep inside a reduction.
         if not self.sdfits_dir.is_dir():
@@ -268,7 +275,8 @@ class ProjectConfig:
                 # Missing rest frequency: fail at construction, naming window and line.
                 if line not in self.restfreqs:
                     raise ValueError(
-                        f"window {wname}: line {line} has no entry in restfreqs")
+                        f"window {wname}: line {line} has no entry in restfreqs"
+                    )
         # The protected (signal) window must sit inside the analysis span,
         # otherwise the baseline fit would have no line-free channels on one
         # side of the signal.
@@ -283,13 +291,17 @@ class ProjectConfig:
             for line, rng in w.get("protect_kms", {}).items():
                 # A range for a line the window does not hold is a typo.
                 if line not in w["lines"]:
-                    raise ValueError(f"window {wname}: protect_kms names {line}, "
-                                     f"which is not one of its lines {w['lines']}")
+                    raise ValueError(
+                        f"window {wname}: protect_kms names {line}, "
+                        f"which is not one of its lines {w['lines']}"
+                    )
                 lo, hi = rng
                 # Same containment rule as the global protect_kms.
                 if not (alo <= lo < hi <= ahi):
-                    raise ValueError(f"window {wname}: protect_kms of {line} "
-                                     f"{tuple(rng)} must lie inside analysis_kms")
+                    raise ValueError(
+                        f"window {wname}: protect_kms of {line} "
+                        f"{tuple(rng)} must lie inside analysis_kms"
+                    )
             self._check_band_keys(wname, w)
 
     @staticmethod
@@ -298,28 +310,40 @@ class ProjectConfig:
         throw = w.get("fsw_throw_hz")
         # The throw, when given, is a positive frequency.
         if throw is not None and not (np.isscalar(throw) and float(throw) > 0):
-            raise ValueError(f"window {wname}: fsw_throw_hz must be > 0 Hz, got {throw!r}")
+            raise ValueError(
+                f"window {wname}: fsw_throw_hz must be > 0 Hz, got {throw!r}"
+            )
         # Ghosts sit one throw from each line: the throw must be known.
         if w.get("protect_ghosts") and throw is None:
-            raise ValueError(f"window {wname}: protect_ghosts needs fsw_throw_hz")
+            raise ValueError(
+                f"window {wname}: protect_ghosts needs fsw_throw_hz"
+            )
         trim = w.get("edge_trim_hz")
         # A whole-band fit needs the edge width (defaults to the throw).
         if w.get("fit_band") and trim is None and throw is None:
-            raise ValueError(f"window {wname}: fit_band needs edge_trim_hz "
-                             "(or fsw_throw_hz, its default)")
+            raise ValueError(
+                f"window {wname}: fit_band needs edge_trim_hz "
+                "(or fsw_throw_hz, its default)"
+            )
         # One width or a (low, high) pair, all >= 0.
         if trim is not None:
             t = np.atleast_1d(np.asarray(trim, float))
             if t.size not in (1, 2) or not np.all(t >= 0):
-                raise ValueError(f"window {wname}: edge_trim_hz must be one value "
-                                 f"or a (low, high) pair, all >= 0 Hz; got {trim!r}")
+                raise ValueError(
+                    f"window {wname}: edge_trim_hz must be one value "
+                    f"or a (low, high) pair, all >= 0 Hz; got {trim!r}"
+                )
         order = w.get("baseline_order")
         # A polynomial order is a non-negative integer.
-        if order is not None and (isinstance(order, bool)
-                                  or not isinstance(order, (int, np.integer))
-                                  or order < 0):
-            raise ValueError(f"window {wname}: baseline_order must be an "
-                             f"integer >= 0, got {order!r}")
+        if order is not None and (
+            isinstance(order, bool)
+            or not isinstance(order, (int, np.integer))
+            or order < 0
+        ):
+            raise ValueError(
+                f"window {wname}: baseline_order must be an "
+                f"integer >= 0, got {order!r}"
+            )
 
     @property
     def cache_dir(self) -> Path:
@@ -392,8 +416,11 @@ class ProjectConfig:
         The window's ``"protect_kms"`` entry for that line, else the global
         ``protect_kms``.
         """
-        return tuple(self.windows[window].get("protect_kms", {}).get(
-            line, self.protect_kms))
+        return tuple(
+            self.windows[window]
+            .get("protect_kms", {})
+            .get(line, self.protect_kms)
+        )
 
     def protect_ranges(self, window: str, line: str = None):
         """Protected velocity range(s) on ``line``'s LSRK radio-velocity axis.
@@ -420,16 +447,22 @@ class ProjectConfig:
             lo, hi = self.line_protect_kms(window, ln)
             # The map is increasing in v (r > 0), so the order is kept; the
             # axis line itself (r == 1) maps onto its range exactly.
-            out.append((lo, hi) if ln == axis else
-                       (c * (1 - r * (1 - lo / c)), c * (1 - r * (1 - hi / c))))
+            out.append(
+                (lo, hi)
+                if ln == axis
+                else (c * (1 - r * (1 - lo / c)), c * (1 - r * (1 - hi / c)))
+            )
         # Fold ghosts: every range again at -throw and at +throw.  A sky
         # offset df is a velocity offset c df / f_axis on this axis (radio
         # convention, exact; the LSRK/topocentric difference of the throw,
         # ~1e-4 of it, is ignored).
         if w.get("protect_ghosts"):
             dv = c * float(w["fsw_throw_hz"]) / f_axis
-            out = (out + [(lo - dv, hi - dv) for lo, hi in out]
-                   + [(lo + dv, hi + dv) for lo, hi in out])
+            out = (
+                out
+                + [(lo - dv, hi - dv) for lo, hi in out]
+                + [(lo + dv, hi + dv) for lo, hi in out]
+            )
         return out
 
     def line_protect_list(self, window: str):
@@ -449,8 +482,13 @@ class ProjectConfig:
         # Ghost copies of every line's range, one throw below and above.
         if w.get("protect_ghosts"):
             throw = float(w["fsw_throw_hz"])
-            ghost = [[(lo + s * C_KMS * throw / rf, hi + s * C_KMS * throw / rf)
-                      for rf, (lo, hi) in zip(rests, ranges)] for s in (-1, 1)]
+            ghost = [
+                [
+                    (lo + s * C_KMS * throw / rf, hi + s * C_KMS * throw / rf)
+                    for rf, (lo, hi) in zip(rests, ranges)
+                ]
+                for s in (-1, 1)
+            ]
             rests = rests * 3
             ranges = ranges + ghost[0] + ghost[1]
         return rests, ranges
@@ -474,7 +512,9 @@ class ProjectConfig:
         f = np.asarray(freq_hz, float)
         f_lo, f_hi = np.nanmin(f) + t_lo, np.nanmax(f) - t_hi
         if not f_lo < f_hi:
-            raise ValueError(f"window {window}: edge_trim_hz {trim!r} leaves no band")
+            raise ValueError(
+                f"window {window}: edge_trim_hz {trim!r} leaves no band"
+            )
         rf = self.restfreqs[line]
         # Higher frequency = lower radio velocity.
         return (C_KMS * (1 - f_hi / rf), C_KMS * (1 - f_lo / rf))

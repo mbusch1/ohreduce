@@ -4,6 +4,7 @@ group (added by bayes_spec model.solve()) when it exists.  Raw
 `trace.posterior` means across label-swapped chains mix components: on
 AGBT19A_484 CO 108+1 (2026-07-15) a (+4.05, -57.6) swapped pair averaged
 to two bogus components at -26.8 +/- 30.8 km/s."""
+
 import numpy as np
 import pytest
 
@@ -15,16 +16,19 @@ def _dataset(vel):
     """(chain, draw, cloud) constant-in-draw dataset for velocity/fwhm/area."""
     vel = np.asarray(vel, float)[:, None, :] * np.ones((1, 10, 1))
     dims = ("chain", "draw", "gauss_cloud")
-    return xr.Dataset({
-        "velocity": (dims, vel),
-        "fwhm": (dims, np.full_like(vel, 2.0)),
-        "line_area": (dims, np.full_like(vel, 1.0)),
-    })
+    return xr.Dataset(
+        {
+            "velocity": (dims, vel),
+            "fwhm": (dims, np.full_like(vel, 2.0)),
+            "line_area": (dims, np.full_like(vel, 1.0)),
+        }
+    )
 
 
 def test_component_rows_prefer_solution_group():
     """With both groups present, rows come from label-corrected solution_0."""
     from ohreduce.analysis.decompose import component_rows
+
     # posterior: two chains with swapped component labels
     posterior = _dataset([[4.0, -55.0], [-55.0, 4.0]])
     # solution_0: the label-corrected version
@@ -43,6 +47,7 @@ def test_component_rows_prefer_solution_group():
 def test_component_rows_fall_back_to_posterior():
     """Without solution_0, rows are computed from trace.posterior."""
     from ohreduce.analysis.decompose import component_rows
+
     # Setup: posterior only, chains already consistently labelled.
     posterior = _dataset([[4.0, -55.0], [4.0, -55.0]])
     trace = az.InferenceData(posterior=posterior)

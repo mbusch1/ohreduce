@@ -37,6 +37,7 @@ explicit parameters here:
   * ``hi_loader``: callable ``name -> DataFrame[v_lsr_kms, Tb_K]``,
     replacing the source's direct HI4PI CSV read.
 """
+
 import numpy as np
 from scipy.optimize import curve_fit
 
@@ -67,8 +68,9 @@ def window_distance(cfg, vlo, vhi, l=108.0, b=3.0):
     return float(dist_of_rgal(np.array([R]), l, b, cfg.r0_kpc)[0]), R
 
 
-def integrals(cfg, hi_loader, name_to_galactic, vlo, vhi, positions,
-              off_kms=None):
+def integrals(
+    cfg, hi_loader, name_to_galactic, vlo, vhi, positions, off_kms=None
+):
     """W(OH 1667), its error and W(HI) in [vlo, vhi] for each position.
 
     W = sum(T) dv over the window (K km/s, NaN channels skipped) on the
@@ -115,13 +117,28 @@ def fit_h(z_pc, W, eW):
     fewer than two points are given or an eW is zero.
     """
     f = lambda z, W0, h: W0 * np.exp(-z / h)
-    p, cov = curve_fit(f, z_pc, W, p0=[max(W), 300.0], sigma=eW,
-                       absolute_sigma=True, maxfev=10000)
+    p, cov = curve_fit(
+        f,
+        z_pc,
+        W,
+        p0=[max(W), 300.0],
+        sigma=eW,
+        absolute_sigma=True,
+        maxfev=10000,
+    )
     return p[1], float(np.sqrt(cov[1, 1])), p[0]
 
 
-def run(cfg, hi_loader, name_to_galactic, windows=None, positions=None,
-       l=108.0, b=3.0, off_kms=None):
+def run(
+    cfg,
+    hi_loader,
+    name_to_galactic,
+    windows=None,
+    positions=None,
+    l=108.0,
+    b=3.0,
+    off_kms=None,
+):
     """Fit OH (and, for reference, HI) scale heights in each velocity window.
 
     Returns a dict keyed by window label, each value a dict with keys
@@ -145,8 +162,15 @@ def run(cfg, hi_loader, name_to_galactic, windows=None, positions=None,
     # Each window is an independent distance -> independent fit.
     for label, (vlo, vhi) in windows.items():
         d, R = window_distance(cfg, vlo, vhi, l, b)
-        rows = integrals(cfg, hi_loader, name_to_galactic, vlo, vhi, positions,
-                         off_kms=off_kms)
+        rows = integrals(
+            cfg,
+            hi_loader,
+            name_to_galactic,
+            vlo,
+            vhi,
+            positions,
+            off_kms=off_kms,
+        )
         # Heights above the plane, pc (d is the heliocentric distance).
         b_arr = np.array([r["b"] for r in rows])
         z = d * 1e3 * np.sin(np.radians(b_arr))

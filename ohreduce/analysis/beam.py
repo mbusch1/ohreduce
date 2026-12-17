@@ -15,6 +15,7 @@ Any celestial WCS (CAR, GLS, ...; RA/Dec or GLON/GLAT) is handled through astrop
 measured in the tangent plane at (l, b), so oblique projections are exact.  The spectral axis must be linear
 (VRAD etc.); CUNIT3 defaults to m/s.  Output velocities in km/s.
 """
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import numpy as np
 __all__ = ["BeamSpectrum", "beam_spectrum", "pixel_spectrum"]
 
 FOURLN2 = 4.0 * np.log(2.0)
-GAUSS_AREA = np.pi / FOURLN2          # integral of a peak-1 Gaussian = 1.1331 FWHM^2
+GAUSS_AREA = np.pi / FOURLN2  # integral of a peak-1 Gaussian = 1.1331 FWHM^2
 
 
 @dataclass
@@ -39,10 +40,11 @@ class BeamSpectrum:
 
 def _read(path):
     from astropy.io import fits
+
     with fits.open(Path(path), memmap=False) as hd:
         h = hd[0].header.copy()
         d = np.asarray(hd[0].data, dtype=float)
-    while d.ndim > 3:                              # drop degenerate Stokes/extra axes
+    while d.ndim > 3:  # drop degenerate Stokes/extra axes
         d = d[0]
     return h, d
 
@@ -62,6 +64,7 @@ def _target(h, l_deg, b_deg):
     from astropy.coordinates import SkyCoord
     from astropy.wcs import WCS
     import astropy.units as u
+
     w = WCS(h).celestial
     tgt = SkyCoord(l_deg * u.deg, b_deg * u.deg, frame="galactic")
     return w, tgt
@@ -89,8 +92,12 @@ def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
     w, tgt = _target(h, l_deg, b_deg)
     if "BMAJ" not in h:
         import warnings
-        warnings.warn(f"{path}: no BMAJ in the header; treating the cube beam as 0, so the full "
-                      f"{target_fwhm_arcmin}' kernel is applied on top of its real beam", stacklevel=2)
+
+        warnings.warn(
+            f"{path}: no BMAJ in the header; treating the cube beam as 0, so the full "
+            f"{target_fwhm_arcmin}' kernel is applied on top of its real beam",
+            stacklevel=2,
+        )
     cube_beam = float(h.get("BMAJ", 0.0)) * 60.0
     obj = str(h.get("OBJECT", "")).strip()
     off = _center_offset(w, tgt, ny, nx)
@@ -98,24 +105,35 @@ def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
         x, y = (float(q) for q in w.world_to_pixel(tgt))
         x0, y0 = int(np.floor(x)), int(np.floor(y))
         if not (0 <= x0 < nx - 1 and 0 <= y0 < ny - 1):
-            raise ValueError(f"({l_deg}, {b_deg}) outside the interpolation range of {path}")
+            raise ValueError(
+                f"({l_deg}, {b_deg}) outside the interpolation range of {path}"
+            )
         fx, fy = x - x0, y - y0
-        wts = np.array([(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy])
-        pts = np.stack([d[:, y0, x0], d[:, y0, x0 + 1], d[:, y0 + 1, x0], d[:, y0 + 1, x0 + 1]])
+        wts = np.array(
+            [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy]
+        )
+        pts = np.stack(
+            [
+                d[:, y0, x0],
+                d[:, y0, x0 + 1],
+                d[:, y0 + 1, x0],
+                d[:, y0 + 1, x0 + 1],
+            ]
+        )
         good = np.isfinite(pts)
         num = np.sum(np.where(good, pts, 0.0) * wts[:, None], axis=0)
         den = np.sum(good * wts[:, None], axis=0)
         with np.errstate(invalid="ignore", divide="ignore"):
             T = np.where(den > 0, num / den, np.nan)
         return BeamSpectrum(v, T, 1.0, 0.0, cube_beam, obj, off)
-    kernel = float(np.sqrt(target_fwhm_arcmin ** 2 - cube_beam ** 2))
+    kernel = float(np.sqrt(target_fwhm_arcmin**2 - cube_beam**2))
     dx, dy = _offsets(w, tgt, ny, nx)
     # pixel solid angle (arcmin^2) from the Jacobian of the tangent-plane offsets
     dxi, dxj = np.gradient(dx)
     dyi, dyj = np.gradient(dy)
     area = np.abs(dxj * dyi - dxi * dyj)
-    g = np.exp(-FOURLN2 * (dx ** 2 + dy ** 2) / kernel ** 2)
-    coverage = float(np.sum(g * area) / (GAUSS_AREA * kernel ** 2))
+    g = np.exp(-FOURLN2 * (dx**2 + dy**2) / kernel**2)
+    coverage = float(np.sum(g * area) / (GAUSS_AREA * kernel**2))
     sel = g > 1e-4
     good = np.isfinite(d[:, sel])
     gw = (g * area)[sel]

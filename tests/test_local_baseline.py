@@ -5,6 +5,7 @@ some sightlines.  ``local_rebaseline`` refits a low-order polynomial over a
 narrow window around a known line centre, excluding the line core, and
 subtracts it.  It must remove local structure WITHOUT eating the line.
 """
+
 import numpy as np
 import pytest
 
@@ -39,8 +40,9 @@ def test_preserves_line_amplitude():
     line = gauss(V, 0.100, 5.0, 3.0)
     y = 0.015 + line + RNG.normal(0, 0.002, V.size)
     # Action: explicit 9 km/s core mask.
-    out = local_rebaseline(V, y, center_kms=5.0, halfwin=40.0, order=4,
-                           mask_halfwidth=9.0)
+    out = local_rebaseline(
+        V, y, center_kms=5.0, halfwin=40.0, order=4, mask_halfwidth=9.0
+    )
     # Assert: peak channel still >= 90 mK.
     assert out[np.argmin(np.abs(V - 5.0))] > 0.90 * 0.100
 

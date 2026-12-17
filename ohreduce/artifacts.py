@@ -30,12 +30,20 @@ Schema (CSV):
 Velocities are LSRK radio km/s.  Used by downstream analysis scripts, not
 by the reduction chain itself.
 """
+
 import numpy as np
 import pandas as pd
 
 # Required catalogue columns, in output order.
-COLUMNS = ["position", "line", "v_kms_peak", "v_kms_lo", "v_kms_hi",
-           "reason", "source_document"]
+COLUMNS = [
+    "position",
+    "line",
+    "v_kms_peak",
+    "v_kms_lo",
+    "v_kms_hi",
+    "reason",
+    "source_document",
+]
 
 
 def load_known_artifacts(path):
@@ -55,8 +63,10 @@ def load_known_artifacts(path):
     missing = [c for c in COLUMNS if c not in df.columns]
     # A catalogue missing a column cannot be applied safely: refuse it.
     if missing:
-        raise ValueError(f"known-artifact catalogue {path} is missing "
-                         f"column(s) {missing}; expected {COLUMNS}")
+        raise ValueError(
+            f"known-artifact catalogue {path} is missing "
+            f"column(s) {missing}; expected {COLUMNS}"
+        )
     df = df[COLUMNS].copy()
 
     # Provenance check: empty or whitespace-only reason/source is refused.
@@ -68,15 +78,18 @@ def load_known_artifacts(path):
             raise ValueError(
                 f"known-artifact catalogue {path}: row(s) {rows} have an empty "
                 f"'{col}'. Every entry needs a reason and a source document -- "
-                "an unexplained exclusion cannot be reviewed.")
+                "an unexplained exclusion cannot be reviewed."
+            )
 
     # Velocity window must be non-empty (lo < hi).
     bad = df["v_kms_lo"] >= df["v_kms_hi"]
     # An inverted or zero-width window would mask nothing: refuse it.
     if bad.any():
         rows = df.index[bad].tolist()
-        raise ValueError(f"known-artifact catalogue {path}: row(s) {rows} have "
-                         "v_kms_lo >= v_kms_hi (inverted or empty window)")
+        raise ValueError(
+            f"known-artifact catalogue {path}: row(s) {rows} have "
+            "v_kms_lo >= v_kms_hi (inverted or empty window)"
+        )
     return df
 
 
@@ -102,8 +115,10 @@ def in_artifact_window(df, position, line, v):
     v = np.asarray(v, float)
     mask = np.zeros(v.shape, bool)
     # Rows for this (position, line), compared as strings.
-    sel = df[(df.position.astype(str) == str(position))
-             & (df.line.astype(str) == str(line))]
+    sel = df[
+        (df.position.astype(str) == str(position))
+        & (df.line.astype(str) == str(line))
+    ]
     # OR in each catalogued velocity window (inclusive at both ends).
     for r in sel.itertuples():
         mask |= (v >= float(r.v_kms_lo)) & (v <= float(r.v_kms_hi))

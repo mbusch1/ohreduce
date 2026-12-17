@@ -1,4 +1,5 @@
 """Unit tests for ohreduce.simple (port of the GBTIDL sumthreshold.pro + kurtclean.pro)."""
+
 import numpy as np
 import pytest
 
@@ -7,7 +8,7 @@ from ohreduce import simple
 
 def _bandpass(nchan, rng):
     x = np.linspace(-1, 1, nchan)
-    return 1e6 * (1 + 0.2 * x - 0.3 * x ** 2 + 0.02 * np.sin(40 * x))
+    return 1e6 * (1 + 0.2 * x - 0.3 * x**2 + 0.02 * np.sin(40 * x))
 
 
 def _scan(nint=16, nchan=2048, seed=1, noise=0.02):
@@ -19,16 +20,27 @@ def _scan(nint=16, nchan=2048, seed=1, noise=0.02):
         g = 1 + 0.01 * rng.standard_normal()
         for s in (True, False):
             for c in (True, False):
-                y = bp * g * (1.1 if c else 1.0) * (1 + noise * rng.standard_normal(nchan))
+                y = (
+                    bp
+                    * g
+                    * (1.1 if c else 1.0)
+                    * (1 + noise * rng.standard_normal(nchan))
+                )
                 rows.append(y)
                 intnum.append(t)
                 sig.append(s)
                 cal.append(c)
-    return (np.array(rows), np.array(intnum), np.array(sig), np.array(cal),
-            np.ones(len(rows)))
+    return (
+        np.array(rows),
+        np.array(intnum),
+        np.array(sig),
+        np.array(cal),
+        np.ones(len(rows)),
+    )
 
 
 # ------------------------------------------------------------ kurtosis
+
 
 def test_running_kurtosis_matches_direct_and_is_sign_symmetric():
     rng = np.random.default_rng(0)
@@ -37,9 +49,9 @@ def test_running_kurtosis_matches_direct_and_is_sign_symmetric():
     k = simple.running_kurtosis(x, 20)
     # direct computation at a few centres (IDL KURTOSIS: excess, sample variance)
     for i in (100, 250, 260, 400):
-        w = x[i - 20:i + 21]
+        w = x[i - 20 : i + 21]
         d = w - w.mean()
-        direct = np.mean(d ** 4) / np.var(w, ddof=1) ** 2 - 3
+        direct = np.mean(d**4) / np.var(w, ddof=1) ** 2 - 3
         assert k[i] == pytest.approx(direct, rel=1e-9, abs=1e-9)
     # a dip scores exactly like a peak of the same size
     y = x.copy()
@@ -52,12 +64,14 @@ def test_running_kurtosis_matches_direct_and_is_sign_symmetric():
 def test_kurtosis_replaces_positive_and_negative_birdies_and_respects_protect():
     rng = np.random.default_rng(3)
     c = 100 + rng.standard_normal(4000)
-    c[1000:1002] += 30          # birdie
-    c[2500] -= 30               # negative spike
-    c[3300:3302] += 30          # birdie inside a protected range
+    c[1000:1002] += 30  # birdie
+    c[2500] -= 30  # negative spike
+    c[3300:3302] += 30  # birdie inside a protected range
     protect = np.zeros(c.size, bool)
     protect[3250:3350] = True
-    bad = simple.kurtosis_bad(c, protect, kwidth=50, klimit=2.25, kmax=None, tight=5)
+    bad = simple.kurtosis_bad(
+        c, protect, kwidth=50, klimit=2.25, kmax=None, tight=5
+    )
     assert bad[1000] and bad[1001] and bad[2500]
     assert not bad[3250:3350].any()
     # tight: only the spike (+-1 channel) is replaced, not the 101-channel window
@@ -69,8 +83,11 @@ def test_kurtosis_replaces_positive_and_negative_birdies_and_respects_protect():
 
 def test_kurtosis_leaves_a_broad_line_alone_when_protected():
     x = np.arange(4000.0)
-    c = 100 + np.random.default_rng(4).standard_normal(4000) * 0.1 \
+    c = (
+        100
+        + np.random.default_rng(4).standard_normal(4000) * 0.1
         + 5 * np.exp(-0.5 * ((x - 2000) / 8) ** 2)
+    )
     protect = (x > 1900) & (x < 2100)
     assert not simple.kurtosis_bad(c, protect, kmax=None).any()
     # Kurtosis peaks (~15 here) when the line sits at the WINDOW EDGE, where the
@@ -84,11 +101,12 @@ def test_kurtosis_leaves_a_broad_line_alone_when_protected():
 
 # ------------------------------------------------------------ SumThreshold
 
+
 def test_st_pass_flags_spike_and_weak_broad_burst():
     rng = np.random.default_rng(5)
     r = rng.standard_normal((32, 1024))
-    r[5, 100] = 10                       # single strong spike (M = 1)
-    r[20, 500:540] += 1.8                # weak but broad (below 6 sigma per cell)
+    r[5, 100] = 10  # single strong spike (M = 1)
+    r[20, 500:540] += 1.8  # weak but broad (below 6 sigma per cell)
     m = simple.st_pass(r, np.zeros(r.shape, bool), 6.0, 64, 1.5, axis=1)
     assert m[5, 100]
     assert m[20, 505:535].mean() > 0.9
@@ -99,20 +117,36 @@ def test_clean_block_interpolates_burst_in_every_state():
     data, intnum, sig, cal, expo = _scan()
     clean = data.copy()
     hit = intnum == 7
-    data[hit, 800:830] *= 1.2             # 10 sigma per cell, one integration, all states
-    out = simple.clean_block(data, intnum, sig, cal, expo,
-                             sumthreshold=simple.ST_DEFAULTS, kurtosis=None)
+    data[hit, 800:830] *= 1.2  # 10 sigma per cell, one integration, all states
+    out = simple.clean_block(
+        data,
+        intnum,
+        sig,
+        cal,
+        expo,
+        sumthreshold=simple.ST_DEFAULTS,
+        kurtosis=None,
+    )
     assert out["st"][hit][:, 805:825].all()
-    assert out["st"][~hit].mean() < 0.01         # null false-flag rate ~0.1-0.5%
+    assert out["st"][~hit].mean() < 0.01  # null false-flag rate ~0.1-0.5%
     # interpolated values are back near the clean bandpass
-    assert np.abs(data[hit, 805:825] / clean[hit, 805:825] - 1).mean() < 0.05   # clean has 2% noise
+    assert (
+        np.abs(data[hit, 805:825] / clean[hit, 805:825] - 1).mean() < 0.05
+    )  # clean has 2% noise
 
 
 def test_clean_block_kurtosis_removes_steady_birdie_both_phases():
     data, intnum, sig, cal, expo = _scan(seed=2)
-    data[:, 1500] *= 1.4                  # steady birdie, every record (20 sigma)
-    out = simple.clean_block(data, intnum, sig, cal, expo, sumthreshold=None,
-                             kurtosis=simple.KURT_DEFAULTS)
+    data[:, 1500] *= 1.4  # steady birdie, every record (20 sigma)
+    out = simple.clean_block(
+        data,
+        intnum,
+        sig,
+        cal,
+        expo,
+        sumthreshold=None,
+        kurtosis=simple.KURT_DEFAULTS,
+    )
     assert out["kurt"][:, 1500].all()
     assert out["kurt"].mean() < 0.01
 
@@ -123,14 +157,24 @@ def test_clean_block_protect_by_frequency():
     nchan = data.shape[1]
     f = 1.665e9 + 1e3 * np.arange(nchan)[None, :].repeat(len(data), 0)
     prot = [(f[0, 1450], f[0, 1550])]
-    out = simple.clean_block(data, intnum, sig, cal, expo, freq_hz=f, protect_hz=prot,
-                             sumthreshold=None,
-                             kurtosis={**simple.KURT_DEFAULTS, "kmax": None})
+    out = simple.clean_block(
+        data,
+        intnum,
+        sig,
+        cal,
+        expo,
+        freq_hz=f,
+        protect_hz=prot,
+        sumthreshold=None,
+        kurtosis={**simple.KURT_DEFAULTS, "kmax": None},
+    )
     assert not out["kurt"][:, 1450:1551].any()
 
 
 def test_protect_topo_ranges_hz():
-    (lo, hi), = simple.protect_topo_ranges_hz([1.667359e9], [(-300, -60)], okpad=40)
+    ((lo, hi),) = simple.protect_topo_ranges_hz(
+        [1.667359e9], [(-300, -60)], okpad=40
+    )
     assert lo == pytest.approx(1.667359e9 * (1 - -20 / simple.C_KMS))
     assert hi == pytest.approx(1.667359e9 * (1 + 340 / simple.C_KMS))
 
@@ -139,7 +183,12 @@ def test_interp_bad_keeps_nan_and_clamps_ends():
     y = np.array([1.0, 2, 3, np.nan, 5, 6])
     bad = np.array([True, False, True, True, False, True])
     simple.interp_bad(y, bad)
-    assert y[0] == 2 and y[2] == pytest.approx(3.0) and np.isnan(y[3]) and y[5] == 5
+    assert (
+        y[0] == 2
+        and y[2] == pytest.approx(3.0)
+        and np.isnan(y[3])
+        and y[5] == 5
+    )
 
 
 def test_merged_params():
@@ -155,16 +204,23 @@ def test_running_kurtosis_is_exact_on_raw_count_scale():
     bandpass, including at the band edges."""
     rng = np.random.default_rng(9)
     x = np.linspace(0, 1, 16384)
-    bp = 7e8 * (1 - np.exp(-x / 0.003)) * (1 - np.exp(-(1 - x) / 0.003)) + 2.5e6
-    c = bp * (1 + 3e-5 * rng.standard_normal(x.size))      # as AGBT25A_129 raw dumps
+    bp = (
+        7e8 * (1 - np.exp(-x / 0.003)) * (1 - np.exp(-(1 - x) / 0.003)) + 2.5e6
+    )
+    c = bp * (
+        1 + 3e-5 * rng.standard_normal(x.size)
+    )  # as AGBT25A_129 raw dumps
     k = simple.running_kurtosis(c, 50)
     for i in (60, 200, 8000, 16200, 16320):
-        w = c[i - 50:i + 51]
+        w = c[i - 50 : i + 51]
         d = w - w.mean()
-        assert k[i] == pytest.approx(np.mean(d ** 4) / np.var(w, ddof=1) ** 2 - 3, abs=1e-6)
+        assert k[i] == pytest.approx(
+            np.mean(d**4) / np.var(w, ddof=1) ** 2 - 3, abs=1e-6
+        )
 
 
 # ------------------------------------------------- speed-ups: same results
+
 
 def _st_background_reference(r, mask, bw):
     """The original per-integration, per-block loop (port of st_background)."""
@@ -181,9 +237,9 @@ def _st_background_reference(r, mask, bw):
     for t in range(nt):
         yc = np.full(nb, np.nan)
         for b in range(nb):
-            w = ok[t, i0[b]:i1[b] + 1]
+            w = ok[t, i0[b] : i1[b] + 1]
             if w.sum() >= bw // 2:
-                yc[b] = np.median(r[t, i0[b]:i1[b] + 1][w])
+                yc[b] = np.median(r[t, i0[b] : i1[b] + 1][w])
         g = np.isfinite(yc)
         if g.sum() >= 2:
             bg[t] = simple._interpol_extrap(xc[g], yc[g], x)
@@ -197,11 +253,14 @@ def test_st_background_vectorised_matches_loop(nc, bw):
     rng = np.random.default_rng(nc)
     r = rng.standard_normal((9, nc)) + np.linspace(0, 3, nc)
     mask = rng.random(r.shape) < 0.05
-    mask[2, :bw] = True                 # a block with too few good channels
-    mask[4] = True                      # an integration with nothing good
+    mask[2, :bw] = True  # a block with too few good channels
+    mask[4] = True  # an integration with nothing good
     r[3, 10:20] = np.nan
-    assert np.allclose(simple.st_background(r, mask, bw),
-                       _st_background_reference(r, mask, bw), equal_nan=True)
+    assert np.allclose(
+        simple.st_background(r, mask, bw),
+        _st_background_reference(r, mask, bw),
+        equal_nan=True,
+    )
 
 
 def test_running_kurtosis_compiled_matches_numpy():
@@ -209,11 +268,11 @@ def test_running_kurtosis_compiled_matches_numpy():
     x = 1e6 + rng.standard_normal(5000) * 30
     x[[100, 2000, 2001]] += 2000
     x[3000] = np.nan
-    x[4000:4101] = 5.0                  # flat stretch
+    x[4000:4101] = 5.0  # flat stretch
     a = simple.running_kurtosis(x, 50)
     b = simple._running_kurtosis_np(x, 50)
     assert np.allclose(a, b, rtol=1e-9, atol=1e-9)
-    assert np.all(a[2950:3051] == 0)    # windows holding the NaN
+    assert np.all(a[2950:3051] == 0)  # windows holding the NaN
 
 
 def test_nanmedian_matches_numpy():
@@ -224,6 +283,7 @@ def test_nanmedian_matches_numpy():
     for ax in (0, 1):
         with np.errstate(all="ignore"):
             import warnings
+
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 ref = np.nanmedian(a, axis=ax)
@@ -238,17 +298,22 @@ def test_reduce_sessions_parallel_reports_failures(monkeypatch, tmp_path):
             raise RuntimeError("boom")
         (tmp_path / (cfg.object_to_name(path.name) + ".done")).write_text("x")
 
-    class Cfg:                                   # a lambda: not picklable
+    class Cfg:  # a lambda: not picklable
         object_to_name = staticmethod(lambda s: "N" + s)
+
     monkeypatch.setattr(calibrate, "reduce_session", fake)
     dirs = [tmp_path / "a", tmp_path / "bad", tmp_path / "c"]
     out = calibrate.reduce_sessions(Cfg(), dirs, workers=2)
     assert out[str(dirs[0])] is None and out[str(dirs[2])] is None
     assert "boom" in out[str(dirs[1])]
-    assert sorted(p.name for p in tmp_path.glob("*.done")) == ["Na.done", "Nc.done"]
+    assert sorted(p.name for p in tmp_path.glob("*.done")) == [
+        "Na.done",
+        "Nc.done",
+    ]
 
 
 # ------------------------------------------------- session-level kurtosis
+
 
 class _FakeHDU:
     def __init__(self, cols):
@@ -262,35 +327,65 @@ class _FakeFile:
 
 class _FakeSDF:
     """Minimal stand-in for dysh GBTFITSLoad: _index + _sdf[fi]._bintable[bt].data."""
+
     def __init__(self, index, cols):
         self._index = index
         self._sdf = [_FakeFile(_FakeHDU(cols))]
 
 
-def _fake_session(carrier_hz=None, amp_sigma=1.5, nscan=6, nint=40, nchan=2048, seed=0):
+def _fake_session(
+    carrier_hz=None, amp_sigma=1.5, nscan=6, nint=40, nchan=2048, seed=0
+):
     import pandas as pd
+
     rng = np.random.default_rng(seed)
     cdelt, crpix, noise = -1000.0, nchan // 2 + 1, 0.02
     x = np.linspace(-1, 1, nchan)
-    bp = 1e8 * (1 + 0.2 * x - 0.3 * x ** 2)
+    bp = 1e8 * (1 + 0.2 * x - 0.3 * x**2)
     rows, idx = [], []
     for sc in range(nscan):
-        drift = sc * 1300.0                           # Doppler tracking: ~1.3 channels per scan
+        drift = sc * 1300.0  # Doppler tracking: ~1.3 channels per scan
         for t in range(nint):
-            for sig, f0 in ((True, 1.666e9), (False, 1.670e9)):   # 4 MHz throw
+            for sig, f0 in ((True, 1.666e9), (False, 1.670e9)):  # 4 MHz throw
                 for cal in (True, False):
                     crval = f0 + drift
                     f = crval + (np.arange(nchan) + 1 - crpix) * cdelt
-                    y = bp * (1.1 if cal else 1.0) * (1 + noise * rng.standard_normal(nchan))
+                    y = (
+                        bp
+                        * (1.1 if cal else 1.0)
+                        * (1 + noise * rng.standard_normal(nchan))
+                    )
                     if carrier_hz is not None:
-                        y += amp_sigma * noise * 1e8 * np.exp(-0.5 * ((f - carrier_hz) / 300.0) ** 2)
-                    idx.append(dict(SCAN=sc, IFNUM=0, PLNUM=0, FDNUM=0, FITSINDEX=0, BINTABLE=0,
-                                    ROW=len(rows), INTNUM=t, SIG="T" if sig else "F",
-                                    CAL="T" if cal else "F", EXPOSURE=1.0, crval=crval))
+                        y += (
+                            amp_sigma
+                            * noise
+                            * 1e8
+                            * np.exp(-0.5 * ((f - carrier_hz) / 300.0) ** 2)
+                        )
+                    idx.append(
+                        dict(
+                            SCAN=sc,
+                            IFNUM=0,
+                            PLNUM=0,
+                            FDNUM=0,
+                            FITSINDEX=0,
+                            BINTABLE=0,
+                            ROW=len(rows),
+                            INTNUM=t,
+                            SIG="T" if sig else "F",
+                            CAL="T" if cal else "F",
+                            EXPOSURE=1.0,
+                            crval=crval,
+                        )
+                    )
                     rows.append(y)
     index = pd.DataFrame(idx)
-    cols = {"DATA": np.array(rows), "CRVAL1": index.crval.to_numpy(),
-            "CDELT1": np.full(len(rows), cdelt), "CRPIX1": np.full(len(rows), float(crpix))}
+    cols = {
+        "DATA": np.array(rows),
+        "CRVAL1": index.crval.to_numpy(),
+        "CDELT1": np.full(len(rows), cdelt),
+        "CRPIX1": np.full(len(rows), float(crpix)),
+    }
     return _FakeSDF(index, cols), cols
 
 
@@ -299,49 +394,77 @@ def test_session_kurtosis_finds_weak_steady_carrier_in_both_phases():
     sdf, cols = _fake_session(carrier_hz=fc)
     before = cols["DATA"].copy()
     # invisible to the per-dump test
-    ch0 = np.rint((fc - cols["CRVAL1"]) / cols["CDELT1"] + cols["CRPIX1"] - 1).astype(int)
-    simple.clean_scans_inplace(sdf, range(6), 0, 0, 0,
-                               {"sumthreshold": None, "session_kurtosis": None})
+    ch0 = np.rint(
+        (fc - cols["CRVAL1"]) / cols["CDELT1"] + cols["CRPIX1"] - 1
+    ).astype(int)
+    simple.clean_scans_inplace(
+        sdf,
+        range(6),
+        0,
+        0,
+        0,
+        {"sumthreshold": None, "session_kurtosis": None},
+    )
     r0 = np.flatnonzero((ch0 >= 0) & (ch0 < before.shape[1]))
     hit = cols["DATA"][r0, ch0[r0]] != before[r0, ch0[r0]]
-    assert hit.mean() < 0.05                        # per dump: essentially never seen
-    cols["DATA"][:] = before                        # start the session test from raw
-    so = simple.session_kurtosis_inplace(sdf, range(6), 0, 0, 0,
-                                                    simple.SESSION_KURT_DEFAULTS)
+    assert hit.mean() < 0.05  # per dump: essentially never seen
+    cols["DATA"][:] = before  # start the session test from raw
+    so = simple.session_kurtosis_inplace(
+        sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert bad_hz.size > 0 and np.all(np.abs(bad_hz - fc) < 3e3)
     # changed in every record, at the carrier's channel on that record's own axis
-    ch = np.rint((fc - cols["CRVAL1"]) / cols["CDELT1"] + cols["CRPIX1"] - 1).astype(int)
+    ch = np.rint(
+        (fc - cols["CRVAL1"]) / cols["CDELT1"] + cols["CRPIX1"] - 1
+    ).astype(int)
     rows = np.arange(len(ch))
     inband = (ch >= 0) & (ch < before.shape[1])
-    assert np.all(cols["DATA"][rows[inband], ch[inband]] != before[rows[inband], ch[inband]])
+    assert np.all(
+        cols["DATA"][rows[inband], ch[inband]]
+        != before[rows[inband], ch[inband]]
+    )
     # nothing far from the carrier changed
     far = np.ones(before.shape, bool)
     for r in rows[inband]:
-        far[r, max(ch[r] - 8, 0):ch[r] + 9] = False
+        far[r, max(ch[r] - 8, 0) : ch[r] + 9] = False
     assert np.array_equal(cols["DATA"][far], before[far])
     assert n_rep.sum() == (cols["DATA"] != before).sum()
 
 
 def test_session_kurtosis_clean_data_and_protect():
     sdf, cols = _fake_session(carrier_hz=None, seed=3)
-    so = simple.session_kurtosis_inplace(sdf, range(6), 0, 0, 0,
-                                                    simple.SESSION_KURT_DEFAULTS)
+    so = simple.session_kurtosis_inplace(
+        sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
-    assert bad_hz.size <= 4                         # null: at most a stray channel
+    assert bad_hz.size <= 4  # null: at most a stray channel
     fc = 1.6665e9
     sdf, cols = _fake_session(carrier_hz=fc, seed=4)
     prot = [(fc - 50e3, fc + 50e3)]
     # narrow=None: protection blocks everything inside the range
     so = simple.session_kurtosis_inplace(
-        sdf, range(6), 0, 0, 0, {**simple.SESSION_KURT_DEFAULTS, "kmax": None, "narrow": None},
-        protect_hz=prot)
+        sdf,
+        range(6),
+        0,
+        0,
+        0,
+        {**simple.SESSION_KURT_DEFAULTS, "kmax": None, "narrow": None},
+        protect_hz=prot,
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert not np.any(np.abs(bad_hz - fc) < 50e3)
     # default narrow=5: a 1-channel carrier inside the range is still removed
     sdf, cols = _fake_session(carrier_hz=fc, seed=4)
     so = simple.session_kurtosis_inplace(
-        sdf, range(6), 0, 0, 0, {**simple.SESSION_KURT_DEFAULTS, "kmax": None}, protect_hz=prot)
+        sdf,
+        range(6),
+        0,
+        0,
+        0,
+        {**simple.SESSION_KURT_DEFAULTS, "kmax": None},
+        protect_hz=prot,
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert np.any(np.abs(bad_hz - fc) < 3e3)
 
@@ -350,39 +473,49 @@ def test_kurtosis_narrow_replaces_carriers_but_not_lines_in_protect():
     rng = np.random.default_rng(21)
     x = np.arange(4000.0)
     c = 100 + 0.1 * rng.standard_normal(4000)
-    c += 3.0 * np.exp(-0.5 * ((x - 2000) / 10) ** 2)     # broad line, 30 sigma
-    c[2100] += 3.0                                       # 1-channel carrier, 30 sigma
+    c += 3.0 * np.exp(-0.5 * ((x - 2000) / 10) ** 2)  # broad line, 30 sigma
+    c[2100] += 3.0  # 1-channel carrier, 30 sigma
     protect = (x > 1850) & (x < 2150)
     plain = simple.kurtosis_bad(c, protect, kmax=None)
     assert not plain[protect].any()
     nar = simple.kurtosis_bad(c, protect, kmax=None, narrow=5)
     assert nar[2100] and nar[protect].sum() <= 5
-    assert not nar[1960:2040].any()                      # the line is untouched
+    assert not nar[1960:2040].any()  # the line is untouched
 
 
 def test_wide_clusters():
     hits = np.zeros(400, bool)
-    hits[[100, 101, 102, 110, 111, 120, 121, 122]] = True     # comb, gaps <= 12
-    hits[[300, 301]] = True                                    # lone carrier
-    hits[[30, 31, 40, 41, 50]] = True                          # comb outside protect
+    hits[[100, 101, 102, 110, 111, 120, 121, 122]] = True  # comb, gaps <= 12
+    hits[[300, 301]] = True  # lone carrier
+    hits[[30, 31, 40, 41, 50]] = True  # comb outside protect
     protect = np.zeros(400, bool)
     protect[90:350] = True
-    assert simple.wide_clusters(hits, protect, max_gap=12, wide=12) == [(100, 122)]
+    assert simple.wide_clusters(hits, protect, max_gap=12, wide=12) == [
+        (100, 122)
+    ]
     assert simple.wide_clusters(hits, protect, wide=None) == []
     assert simple.wide_clusters(hits, None) == []
 
 
 def test_session_kurtosis_returns_in_window_comb_for_masking():
     import pandas as pd
-    fc = [1.6665e9 + k * 4e3 for k in range(8)]           # 8 carriers, 4 channels apart
+
+    fc = [1.6665e9 + k * 4e3 for k in range(8)]  # 8 carriers, 4 channels apart
     sdf, cols = _fake_session(carrier_hz=None, seed=7)
     nchan = cols["DATA"].shape[1]
-    f = cols["CRVAL1"][:, None] + (np.arange(nchan)[None, :] + 1 - cols["CRPIX1"][:, None]) * cols["CDELT1"][:, None]
+    f = (
+        cols["CRVAL1"][:, None]
+        + (np.arange(nchan)[None, :] + 1 - cols["CRPIX1"][:, None])
+        * cols["CDELT1"][:, None]
+    )
     for c in fc:
-        cols["DATA"] += 0.02 * 1e8 * 1.5 * np.exp(-0.5 * ((f - c) / 300.0) ** 2)
+        cols["DATA"] += (
+            0.02 * 1e8 * 1.5 * np.exp(-0.5 * ((f - c) / 300.0) ** 2)
+        )
     prot = [(1.6664e9, 1.6667e9)]
     so = simple.session_kurtosis_inplace(
-        sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS, protect_hz=prot)
+        sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS, protect_hz=prot
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert len(wide) == 1
     lo, hi = wide[0]
@@ -390,36 +523,72 @@ def test_session_kurtosis_returns_in_window_comb_for_masking():
     # with wide=None nothing is returned for masking
     sdf, cols = _fake_session(carrier_hz=None, seed=7)
     so = simple.session_kurtosis_inplace(
-        sdf, range(6), 0, 0, 0, {**simple.SESSION_KURT_DEFAULTS, "wide": None}, protect_hz=prot)
+        sdf,
+        range(6),
+        0,
+        0,
+        0,
+        {**simple.SESSION_KURT_DEFAULTS, "wide": None},
+        protect_hz=prot,
+    )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert wide == []
 
 
 # ------------------------------------------------- cross-session catalogue
 
-def test_build_carrier_catalogue_keeps_topocentric_rejects_source_fixed(tmp_path):
+
+def test_build_carrier_catalogue_keeps_topocentric_rejects_source_fixed(
+    tmp_path,
+):
     import pandas as pd
     from types import SimpleNamespace
+
     cache = tmp_path / "cache"
     cache.mkdir()
     rest = 1.667359e9
     rows = {}
     for sess, vf in (("s01", -10.0), ("s02", 5.0), ("s03", 20.0)):
-        r = [dict(session=sess, name="P", ifnum=1, plnum=0, f_hz=1.6681950e9 + d, vframe_kms=vf)
-             for d in (-300.0, 0.0, 400.0)]                   # carrier, jitter < tol
+        r = [
+            dict(
+                session=sess,
+                name="P",
+                ifnum=1,
+                plnum=0,
+                f_hz=1.6681950e9 + d,
+                vframe_kms=vf,
+            )
+            for d in (-300.0, 0.0, 400.0)
+        ]  # carrier, jitter < tol
         # a line fixed in the source frame: topocentric frequency moves with VFRAME
-        r.append(dict(session=sess, name="P", ifnum=1, plnum=0,
-                      f_hz=1.6670e9 * (1 + vf / 299792.458), vframe_kms=vf))
+        r.append(
+            dict(
+                session=sess,
+                name="P",
+                ifnum=1,
+                plnum=0,
+                f_hz=1.6670e9 * (1 + vf / 299792.458),
+                vframe_kms=vf,
+            )
+        )
         rows[sess] = r
     # two sessions at the same epoch see a line at the same frequency
     for sess in ("s04", "s05"):
-        rows[sess] = [dict(session=sess, name="P", ifnum=1, plnum=0, f_hz=1.6660e9,
-                           vframe_kms=3.0)]
+        rows[sess] = [
+            dict(
+                session=sess,
+                name="P",
+                ifnum=1,
+                plnum=0,
+                f_hz=1.6660e9,
+                vframe_kms=3.0,
+            )
+        ]
     for sess, r in rows.items():
         pd.DataFrame(r).to_csv(cache / f"{sess}_carrier_hits.csv", index=False)
     cfg = SimpleNamespace(cache_dir=cache, reduced_dir=tmp_path)
     cat = simple.build_carrier_catalogue(cfg, bin_hz=1.0e3)
-    assert 1 <= len(cat) <= 3                                   # one carrier, <= 3 channels
+    assert 1 <= len(cat) <= 3  # one carrier, <= 3 channels
     assert np.all(np.abs(cat.center_hz - 1.6681950e9) < 1.0e3)
     assert np.all(cat.halfwidth_hz == 500.0) and cat.n_sessions.max() == 3
     assert (tmp_path / "simple_carrier_catalogue.csv").exists()
@@ -430,23 +599,40 @@ def test_build_carrier_catalogue_keeps_topocentric_rejects_source_fixed(tmp_path
 
 def test_session_kurtosis_catalogue_removes_carrier_too_weak_for_one_session():
     fc = 1.6665e9
-    sdf, cols = _fake_session(carrier_hz=fc, amp_sigma=0.12, seed=8)  # ~3.5 sigma in the average
+    sdf, cols = _fake_session(
+        carrier_hz=fc, amp_sigma=0.12, seed=8
+    )  # ~3.5 sigma in the average
     before = cols["DATA"].copy()
-    so = simple.session_kurtosis_inplace(sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS)
-    assert not np.any(np.abs(so["bad_hz"] - fc) < 3e3)              # alone: not found
+    so = simple.session_kurtosis_inplace(
+        sdf, range(6), 0, 0, 0, simple.SESSION_KURT_DEFAULTS
+    )
+    assert not np.any(np.abs(so["bad_hz"] - fc) < 3e3)  # alone: not found
     cols["DATA"][:] = before
     so = simple.session_kurtosis_inplace(
-        sdf, range(6), 0, 0, 0, {**simple.SESSION_KURT_DEFAULTS, "catalogue": ((fc, 1.5e3),)})
-    assert np.any(np.abs(so["bad_hz"] - fc) < 2e3)                  # via the catalogue
+        sdf,
+        range(6),
+        0,
+        0,
+        0,
+        {**simple.SESSION_KURT_DEFAULTS, "catalogue": ((fc, 1.5e3),)},
+    )
+    assert np.any(np.abs(so["bad_hz"] - fc) < 2e3)  # via the catalogue
     assert np.isfinite(so["vframe_kms"]) or "VFRAME" not in cols
     assert so["chan_hz"] == 1000.0
 
 
 def test_join_spans():
     assert simple.join_spans([]) == []
-    assert simple.join_spans([(5.0, 7.0), (1.0, 2.0)]) == [(1.0, 2.0), (5.0, 7.0)]
-    assert simple.join_spans([(5.0, 7.0), (1.0, 2.0)], gap_hz=3.0) == [(1.0, 7.0)]
-    assert simple.join_spans([(1.0, 4.0), (2.0, 3.0), (3.5, 6.0)]) == [(1.0, 6.0)]
+    assert simple.join_spans([(5.0, 7.0), (1.0, 2.0)]) == [
+        (1.0, 2.0),
+        (5.0, 7.0),
+    ]
+    assert simple.join_spans([(5.0, 7.0), (1.0, 2.0)], gap_hz=3.0) == [
+        (1.0, 7.0)
+    ]
+    assert simple.join_spans([(1.0, 4.0), (2.0, 3.0), (3.5, 6.0)]) == [
+        (1.0, 6.0)
+    ]
 
 
 def test_reduce_todo_shares_and_joins_comb_spans_across_pols(monkeypatch):
@@ -454,25 +640,39 @@ def test_reduce_todo_shares_and_joins_comb_spans_across_pols(monkeypatch):
     YY only the upper one; both pols must mask one joined span."""
     from types import SimpleNamespace
 
-    spans = {0: [(1668.0728e6, 1668.1062e6), (1668.1459e6, 1668.1727e6)],
-             1: [(1668.1463e6, 1668.1721e6)]}
+    spans = {
+        0: [(1668.0728e6, 1668.1062e6), (1668.1459e6, 1668.1727e6)],
+        1: [(1668.1463e6, 1668.1721e6)],
+    }
 
     def fake_clean(sdf, scans, ifnum, plnum, *a, **k):
         return [dict(scan=scans[0], n_rows=1, plnum=plnum)], None
 
     def fake_sk(sdf, scans, ifnum, plnum, *a, **k):
-        return dict(bad_hz=np.array([]), n_rep=None, wide_hz=list(spans[plnum]),
-                    free_hz=np.array([]), vframe_kms=0.0, chan_hz=1030.0)
+        return dict(
+            bad_hz=np.array([]),
+            n_rep=None,
+            wide_hz=list(spans[plnum]),
+            free_hz=np.array([]),
+            vframe_kms=0.0,
+            chan_hz=1030.0,
+        )
 
     class _SB(list):
         def timeaverage(self, **k):
             raise RuntimeError("stop before writing")
 
-    sdf = SimpleNamespace(getfs=lambda **k: _SB([SimpleNamespace(scan=6, tsys=np.array([17.0]))]))
+    sdf = SimpleNamespace(
+        getfs=lambda **k: _SB([SimpleNamespace(scan=6, tsys=np.array([17.0]))])
+    )
     monkeypatch.setattr(simple, "clean_scans_inplace", fake_clean)
     monkeypatch.setattr(simple, "session_kurtosis_inplace", fake_sk)
-    cfg = SimpleNamespace(simple_flagging={}, line_protect_list=lambda w: ([], []),
-                          window_of=lambda i: "W", cache_dir=None)
+    cfg = SimpleNamespace(
+        simple_flagging={},
+        line_protect_list=lambda w: ([], []),
+        window_of=lambda i: "W",
+        cache_dir=None,
+    )
     todo = [("M31-16", "M31-16", [6], 1, 0), ("M31-16", "M31-16", [6], 1, 1)]
     rows = simple.reduce_todo(cfg, sdf, "s16", todo, verbose=False)
     masks = {r["plnum"]: r["comb_masks_mhz"] for r in rows}
@@ -480,19 +680,24 @@ def test_reduce_todo_shares_and_joins_comb_spans_across_pols(monkeypatch):
     # with join=0 the union is kept but the 40 kHz gap stays open
     cfg.simple_flagging = {"session_kurtosis": {"join": 0}}
     rows = simple.reduce_todo(cfg, sdf, "s16", todo, verbose=False)
-    assert {r["comb_masks_mhz"] for r in rows} == {"1668.0728-1668.1062;1668.1459-1668.1727"}
+    assert {r["comb_masks_mhz"] for r in rows} == {
+        "1668.0728-1668.1062;1668.1459-1668.1727"
+    }
 
 
 def test_fill_runs_linear_bridges_comb_and_keeps_broad_line():
     """A comb plateau on a broad line is replaced by the line, not a hole."""
     from types import SimpleNamespace
+
     x = np.arange(600.0)
-    line = 5e-3 * np.exp(-0.5 * ((x - 300) / 80) ** 2)     # broad line, 5 mK
+    line = 5e-3 * np.exp(-0.5 * ((x - 300) / 80) ** 2)  # broad line, 5 mK
     y = line.copy()
-    y[280:330] += 12e-3                                     # comb plateau
+    y[280:330] += 12e-3  # comb plateau
     mask = np.zeros(x.size, bool)
     mask[278:332] = True
-    sp = SimpleNamespace(_data=np.ma.array(y, mask=np.zeros(x.size, bool)), mask=None)
+    sp = SimpleNamespace(
+        _data=np.ma.array(y, mask=np.zeros(x.size, bool)), mask=None
+    )
     assert simple.fill_runs_linear(sp, mask) == 54
     out = np.ma.getdata(sp._data)
     assert np.all(np.isfinite(out)) and not np.ma.getmaskarray(sp._data).any()
@@ -501,6 +706,8 @@ def test_fill_runs_linear_bridges_comb_and_keeps_broad_line():
     assert abs(out.sum() - line.sum()) < 0.02 * line.sum()
     assert np.array_equal(out[~mask], y[~mask])
     # a run at the band edge takes the one-sided level
-    sp = SimpleNamespace(_data=np.ma.array(np.r_[np.zeros(5) + 9, np.ones(20)]), mask=None)
+    sp = SimpleNamespace(
+        _data=np.ma.array(np.r_[np.zeros(5) + 9, np.ones(20)]), mask=None
+    )
     simple.fill_runs_linear(sp, np.r_[np.ones(5, bool), np.zeros(20, bool)])
     assert np.allclose(np.ma.getdata(sp._data)[:5], 1.0)

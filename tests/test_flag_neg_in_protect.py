@@ -7,6 +7,7 @@ emission from positive clipping, but a project with no absorption-capable
 continuum can opt in to negative flagging inside the window via
 ``flag_neg_in_protect`` (ProjectConfig field, default False so existing
 projects and the byte-identical regression gate are unchanged)."""
+
 import numpy as np
 import pytest
 
@@ -17,12 +18,12 @@ def _spectrum_with_inside_ghost():
     """2 mK noise, 20 mK real emission at 0 km/s, and a ~15 sigma, 1 km/s
     wide negative ghost at -92 km/s (inside protect -130..25).  Returns
     (v, y, ghost_mask)."""
-    v = np.linspace(-260.0, 160.0, 2101)          # 0.2 km/s channels
+    v = np.linspace(-260.0, 160.0, 2101)  # 0.2 km/s channels
     rng = np.random.default_rng(11)
     y = 0.002 * rng.standard_normal(v.size)
-    y[(v > -5) & (v < 5)] += 0.02                  # real emission
-    ghost = (v > -92.5) & (v < -91.5)              # narrow ghost inside window
-    y[ghost] -= 0.030                              # ~15 sigma negative
+    y[(v > -5) & (v < 5)] += 0.02  # real emission
+    ghost = (v > -92.5) & (v < -91.5)  # narrow ghost inside window
+    y[ghost] -= 0.030  # ~15 sigma negative
     return v, y, ghost
 
 
@@ -47,15 +48,22 @@ def test_finalize_threads_config_flag(tmp_path):
     """finalize reads cfg.flag_neg_in_protect and passes it to the flagger."""
     from ohreduce.config import ProjectConfig
     from ohreduce.baseline import finalize
+
     # Setup: a minimal valid ProjectConfig (sdfits_dir must exist).
-    sdfits = tmp_path / "sdfits"; sdfits.mkdir()
-    kw = dict(project="SYNTH", sdfits_dir=sdfits,
-              reduced_dir=tmp_path / "Reduced",
-              windows={"IF0": {"ifnums": [0], "lines": ["OH1667"]}},
-              restfreqs={"OH1667": 1.66735903e9},
-              protect_kms=(-130.0, 25.0), analysis_kms=(-260.0, 160.0),
-              pol_name={0: "YY", 1: "XX"}, object_to_name=lambda s: s,
-              positions=["A"])
+    sdfits = tmp_path / "sdfits"
+    sdfits.mkdir()
+    kw = dict(
+        project="SYNTH",
+        sdfits_dir=sdfits,
+        reduced_dir=tmp_path / "Reduced",
+        windows={"IF0": {"ifnums": [0], "lines": ["OH1667"]}},
+        restfreqs={"OH1667": 1.66735903e9},
+        protect_kms=(-130.0, 25.0),
+        analysis_kms=(-260.0, 160.0),
+        pol_name={0: "YY", 1: "XX"},
+        object_to_name=lambda s: s,
+        positions=["A"],
+    )
     v, y, ghost = _spectrum_with_inside_ghost()
 
     # Flag off: ghost channels survive in the clean spectrum.

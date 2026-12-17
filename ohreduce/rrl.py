@@ -22,6 +22,7 @@ Usage::
     restfreqs = {**OH_RESTFREQS, **rrl.rrl_restfreqs([156, 157, 158, 161, 164])}
     rrl.velocity_offset_kms("H", ref="C")     # +149.5
 """
+
 import numpy as np
 
 # Rydberg frequency R_inf * c [Hz] and electron mass [amu] (CODATA 2018).
@@ -33,8 +34,10 @@ C_KMS = 299792.458
 ATOMIC_MASS_AMU = {"H": 1.00782503207, "He": 4.00260325413, "C": 12.0}
 
 # Reduced-mass Rydberg frequency [Hz] per element: ion core = atom - 1 electron.
-RYDBERG_HZ = {el: R_INF_HZ / (1.0 + M_E_AMU / (m - M_E_AMU))
-              for el, m in ATOMIC_MASS_AMU.items()}
+RYDBERG_HZ = {
+    el: R_INF_HZ / (1.0 + M_E_AMU / (m - M_E_AMU))
+    for el, m in ATOMIC_MASS_AMU.items()
+}
 
 # Greek letter of the transition, by dn.
 GREEK = {1: "a", 2: "b", 3: "g", 4: "d"}
@@ -47,7 +50,9 @@ def rrl_freq(n, element="C", dn=1):
     ``n`` may be an int or an array.  Raises ValueError for another element.
     """
     if element not in RYDBERG_HZ:
-        raise ValueError(f"unknown RRL element {element!r}; known: {sorted(RYDBERG_HZ)}")
+        raise ValueError(
+            f"unknown RRL element {element!r}; known: {sorted(RYDBERG_HZ)}"
+        )
     n = np.asarray(n, float)
     f = RYDBERG_HZ[element] * (1.0 / n**2 - 1.0 / (n + dn) ** 2)
     return float(f) if f.ndim == 0 else f
@@ -65,7 +70,9 @@ def rrl_restfreqs(ns, elements=("H", "He", "C"), dn=1):
     rest frequencies from here, not from the SDFITS RESTFREQ column, which the
     GBT rounds to 1 kHz (up to 0.3 km/s of velocity error at 1.5 GHz).
     """
-    return {line_key(n, el, dn): rrl_freq(n, el, dn) for n in ns for el in elements}
+    return {
+        line_key(n, el, dn): rrl_freq(n, el, dn) for n in ns for el in elements
+    }
 
 
 def velocity_offset_kms(element, ref="C"):

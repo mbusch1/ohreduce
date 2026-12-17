@@ -19,6 +19,7 @@ native-resolution postbaseline product, ``kms1=False``, that ``vt(load(...))``
 returned); the HI read becomes an injected ``hi_loader(name) ->
 DataFrame[v_lsr_kms, Tb_K]`` since HI4PI extraction is per-project I/O.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -49,9 +50,17 @@ def boxsmooth(y, width):
     return np.where(den > 0, np.convolve(yf, k, mode="same") / den, np.nan)
 
 
-def terminal_velocities(cfg, name, hi_loader, oh_line="OH1667", oh_smooth=54,
-                        hi_thresh=1.0, oh_nsigma=3.0, vsearch=(-160.0, -5.0),
-                        off_kms=None):
+def terminal_velocities(
+    cfg,
+    name,
+    hi_loader,
+    oh_line="OH1667",
+    oh_smooth=54,
+    hi_thresh=1.0,
+    oh_nsigma=3.0,
+    vsearch=(-160.0, -5.0),
+    off_kms=None,
+):
     """
     Most negative velocity with detected emission ("terminal velocity").
 

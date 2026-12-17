@@ -30,6 +30,7 @@ the same sign), and ``dist_of_rgal`` returns NaN, never a negative
 distance, where the sightline cannot reach R (review findings D-B1/D-B2,
 fixed 2026-11-24).
 """
+
 import numpy as np
 
 

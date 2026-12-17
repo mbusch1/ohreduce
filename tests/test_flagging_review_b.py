@@ -19,6 +19,7 @@
 Defaults keep existing products identical; each test checks both the old
 default and the new option.
 """
+
 import types
 
 import astropy.units as u
@@ -26,9 +27,13 @@ import numpy as np
 from astropy.coordinates import SpectralCoord
 
 from ohreduce.baseline import stage2_channel_mask
-from ohreduce.staged_flagging import (C_KMS, partner_line_index,
-                                      scan_channel_flags, session_carrier_mask,
-                                      steady_line_veto)
+from ohreduce.staged_flagging import (
+    C_KMS,
+    partner_line_index,
+    scan_channel_flags,
+    session_carrier_mask,
+    steady_line_veto,
+)
 
 R65, R67 = 1665.402e6, 1667.359e6
 
@@ -42,11 +47,14 @@ def _pols(nchan=4000, sigma=0.01, seed=7):
 
 # ---------------------------------------------------------------- B-1 ----
 
+
 def _bright_line_with_gain_mismatch():
     """Single-line IF: a 3-channel 200-sigma line, pol 0 5% brighter."""
     f, s = _pols()
-    protect = np.zeros(f.size, bool); protect[1800:2200] = True
-    line = np.zeros(f.size); line[1999:2002] = [1.0, 2.0, 1.0]
+    protect = np.zeros(f.size, bool)
+    protect[1800:2200] = True
+    line = np.zeros(f.size)
+    line[1999:2002] = [1.0, 2.0, 1.0]
     s[0] += 1.05 * line
     s[1] += 1.00 * line
     return f, s, protect
@@ -70,24 +78,29 @@ def test_b1_asym_frac_keeps_a_bright_line_with_gain_mismatch():
 def test_b1_asym_frac_still_flags_a_one_pol_carrier():
     """A one-pol in-window spike is 100% polarised: still flagged."""
     f, s = _pols()
-    protect = np.zeros(f.size, bool); protect[1800:2200] = True
-    s[0][2000] += 0.1                                  # 10 sigma, pol 0 only
+    protect = np.zeros(f.size, bool)
+    protect[1800:2200] = True
+    s[0][2000] += 0.1  # 10 sigma, pol 0 only
     masks, _ = session_carrier_mask(f, s, protect, asym_frac=0.25)
     assert masks[0][2000] and not masks[1][2000]
 
 
 # ---------------------------------------------------------------- B-2 ----
 
+
 def _scans(nscan=8, nchan=3000, sigma=0.03, seed=3):
     """Per-scan, per-pol scan averages: list of (plnum, spectrum)."""
     rng = np.random.default_rng(seed)
-    return [(p, rng.normal(0, sigma, nchan)) for _ in range(nscan) for p in (0, 1)]
+    return [
+        (p, rng.normal(0, sigma, nchan)) for _ in range(nscan) for p in (0, 1)
+    ]
 
 
 def test_b2_scan_channel_flags_can_return_z():
     """return_z=True also returns the per-channel z used for the decision."""
     _, y = _scans()[0]
-    protect = np.zeros(y.size, bool); protect[1000:2000] = True
+    protect = np.zeros(y.size, bool)
+    protect[1000:2000] = True
     flags, z = scan_channel_flags(y, protect, return_z=True)
     assert flags.shape == z.shape == y.shape
     assert np.array_equal(flags, scan_channel_flags(y, protect))
@@ -96,13 +109,14 @@ def test_b2_scan_channel_flags_can_return_z():
 def test_b2_steady_line_is_vetoed_but_a_one_scan_burst_is_not():
     """A line at ~9 sigma in every scan and pol is kept; a burst is masked."""
     scans = _scans()
-    protect = np.zeros(3000, bool); protect[1000:2000] = True
+    protect = np.zeros(3000, bool)
+    protect[1000:2000] = True
     results = []
     for i, (p, y) in enumerate(scans):
         y = y.copy()
-        y[1500] += 0.27                                # steady line, ~9 sigma/scan
+        y[1500] += 0.27  # steady line, ~9 sigma/scan
         if i == 5:
-            y[1700] += 0.4                             # one-scan burst, ~13 sigma
+            y[1700] += 0.4  # one-scan burst, ~13 sigma
         results.append(scan_channel_flags(y, protect, return_z=True))
     # Without the veto (old behaviour) both are masked session-wide.
     union = np.zeros(3000, bool)
@@ -118,7 +132,8 @@ def test_b2_steady_veto_needs_the_same_sign():
     """A channel positive in half the scans and negative in the rest is not
     steady (a line has one sign)."""
     scans = _scans()
-    protect = np.zeros(3000, bool); protect[1000:2000] = True
+    protect = np.zeros(3000, bool)
+    protect[1000:2000] = True
     results = []
     for i, (p, y) in enumerate(scans):
         y = y.copy()
@@ -128,6 +143,7 @@ def test_b2_steady_veto_needs_the_same_sign():
 
 
 # ---------------------------------------------------------------- B-4 ----
+
 
 def _if1_axis(n=16384, df=1030.0):
     """LSRK axis covering both main lines."""
@@ -149,7 +165,7 @@ def test_b4_partner_index_tuple_behaviour_unchanged():
 def test_b4_partner_index_accepts_per_line_ranges():
     """One range per line: a channel outside ITS line's range has no partner."""
     f = _if1_axis()
-    ranges = [(-10.0, 10.0), (-40.0, 40.0)]            # OH1665 narrow, OH1667 wide
+    ranges = [(-10.0, 10.0), (-40.0, 40.0)]  # OH1665 narrow, OH1667 wide
     idx = partner_line_index(f, (R65, R67), ranges)
     # OH1667 at +30 km/s is inside its own range: partner = OH1665 at +30.
     assert abs(idx[_chan(f, R67, 30.0)] - _chan(f, R65, 30.0)) <= 1
@@ -178,8 +194,9 @@ class _AxisSpec:
 
     def __init__(self, v_kms, y):
         f = F1667 * (1.0 - np.asarray(v_kms) / C_KMS)
-        self.spectral_axis = SpectralCoord(f * u.Hz, doppler_rest=F1667 * u.Hz,
-                                           doppler_convention="radio")
+        self.spectral_axis = SpectralCoord(
+            f * u.Hz, doppler_rest=F1667 * u.Hz, doppler_convention="radio"
+        )
         self.flux = np.asarray(y, float) * u.K
 
 
@@ -187,8 +204,10 @@ def _sloped_with_gap():
     """Unbaselined combined spectrum: 5 K of bandpass slope, 10 mK noise, and a
     60-channel masked run far from the band's median level."""
     v = np.linspace(200, -300, 2701)
-    y = np.linspace(0.0, 5.0, v.size) + np.random.default_rng(9).normal(0, 0.01, v.size)
-    gap = slice(2300, 2360)                            # near the high end of the slope
+    y = np.linspace(0.0, 5.0, v.size) + np.random.default_rng(9).normal(
+        0, 0.01, v.size
+    )
+    gap = slice(2300, 2360)  # near the high end of the slope
     y[gap] = np.nan
     return v, y, gap
 
@@ -198,7 +217,8 @@ def test_b5_median_fill_flags_the_neighbours_of_a_masked_run():
     v, y, gap = _sloped_with_gap()
     cfg = types.SimpleNamespace(protect_kms=(-40.0, 40.0))
     _, mask, _ = stage2_channel_mask(cfg, _AxisSpec(v, y), [F1667])
-    near = np.zeros(v.size, bool); near[gap.start - 80:gap.stop + 80] = True
+    near = np.zeros(v.size, bool)
+    near[gap.start - 80 : gap.stop + 80] = True
     near[gap] = False
     assert mask[near].sum() > 10
 
@@ -207,7 +227,9 @@ def test_b5_interp_fill_does_not_flag_the_neighbours():
     """With nan_fill='interp' a clean sloped spectrum stays unflagged."""
     v, y, gap = _sloped_with_gap()
     cfg = types.SimpleNamespace(protect_kms=(-40.0, 40.0))
-    _, mask, _ = stage2_channel_mask(cfg, _AxisSpec(v, y), [F1667], nan_fill="interp")
+    _, mask, _ = stage2_channel_mask(
+        cfg, _AxisSpec(v, y), [F1667], nan_fill="interp"
+    )
     assert mask[np.isfinite(y)].sum() == 0
 
 
@@ -216,7 +238,9 @@ def test_b5_interp_fill_still_flags_a_spike():
     v, y, gap = _sloped_with_gap()
     y[gap.stop + 20] += 0.2
     cfg = types.SimpleNamespace(protect_kms=(-40.0, 40.0))
-    _, mask, _ = stage2_channel_mask(cfg, _AxisSpec(v, y), [F1667], nan_fill="interp")
+    _, mask, _ = stage2_channel_mask(
+        cfg, _AxisSpec(v, y), [F1667], nan_fill="interp"
+    )
     assert mask[gap.stop + 20]
 
 
@@ -233,18 +257,31 @@ def test_b5_bad_nan_fill_value_raises():
 def test_b5_config_validates_combined_mask_fill(tmp_path):
     """ProjectConfig accepts 'median' (default) and 'interp', nothing else."""
     from ohreduce.config import ProjectConfig
-    kw = dict(project="P", sdfits_dir=tmp_path, reduced_dir=tmp_path / "R",
-              windows={"1666": {"ifnums": [1], "lines": ["OH1667"]}},
-              restfreqs={"OH1667": F1667}, analysis_kms=(-200.0, 200.0),
-              protect_kms=(-40.0, 40.0), pol_name={0: "XX", 1: "YY"},
-              object_to_name=str, positions=[])
+
+    kw = dict(
+        project="P",
+        sdfits_dir=tmp_path,
+        reduced_dir=tmp_path / "R",
+        windows={"1666": {"ifnums": [1], "lines": ["OH1667"]}},
+        restfreqs={"OH1667": F1667},
+        analysis_kms=(-200.0, 200.0),
+        protect_kms=(-40.0, 40.0),
+        pol_name={0: "XX", 1: "YY"},
+        object_to_name=str,
+        positions=[],
+    )
     assert ProjectConfig(**kw).combined_mask_fill == "median"
-    assert ProjectConfig(**kw, combined_mask_fill="interp").combined_mask_fill == "interp"
+    assert (
+        ProjectConfig(**kw, combined_mask_fill="interp").combined_mask_fill
+        == "interp"
+    )
     try:
         ProjectConfig(**kw, combined_mask_fill="zero")
     except ValueError:
         return
-    raise AssertionError("expected ValueError for an unknown combined_mask_fill")
+    raise AssertionError(
+        "expected ValueError for an unknown combined_mask_fill"
+    )
 
 
 # ---------------------------------------------------------------- B-6 ----

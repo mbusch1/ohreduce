@@ -10,6 +10,7 @@ tests describes the CORRECT behavior and starts passing once the bug is
 fixed, at which point strict mode makes the suite fail until the xfail
 marker is removed.
 """
+
 import pickle
 
 import astropy.units as u
@@ -18,20 +19,27 @@ import pandas as pd
 import pytest
 
 from ohreduce import calibrate
-from ohreduce.calibrate import (_is_outlier_high, _line_guard,
-                                _nan_fill_masked, _protect_mask_topo,
-                                _scan_waterfall, _sources_scans,
-                                apply_recurring_carriers,
-                                build_global_catalogue, cache_path,
-                                detect_bad_dumps, fs_throw_hz,
-                                topocentric_rfi_mask)
+from ohreduce.calibrate import (
+    _is_outlier_high,
+    _line_guard,
+    _nan_fill_masked,
+    _protect_mask_topo,
+    _scan_waterfall,
+    _sources_scans,
+    apply_recurring_carriers,
+    build_global_catalogue,
+    cache_path,
+    detect_bad_dumps,
+    fs_throw_hz,
+    topocentric_rfi_mask,
+)
 from ohreduce.staged_flagging import C_KMS, partner_line_index
 from tests.test_config import make_cfg
-
 
 # --------------------------------------------------------------------------
 # Small fakes for dysh objects
 # --------------------------------------------------------------------------
+
 
 class FakeSpec:
     """Minimal stand-in for a dysh Spectrum: ``_data`` (masked) + ``mask``.
@@ -92,12 +100,16 @@ class FakeScan:
 # config.py
 # --------------------------------------------------------------------------
 
+
 def test_config_coerces_string_paths_to_path(tmp_path):
     """sdfits_dir/reduced_dir given as str become Path objects."""
     # Setup: make the sdfits dir, then pass both paths as plain strings.
     (tmp_path / "sdfits").mkdir()
-    cfg = make_cfg(tmp_path, sdfits_dir=str(tmp_path / "sdfits"),
-                   reduced_dir=str(tmp_path / "R"))
+    cfg = make_cfg(
+        tmp_path,
+        sdfits_dir=str(tmp_path / "sdfits"),
+        reduced_dir=str(tmp_path / "R"),
+    )
     # Assert: coerced, and derived paths work on them.
     assert cfg.sdfits_dir == tmp_path / "sdfits"
     assert cfg.cache_dir == tmp_path / "R" / "cache"
@@ -114,8 +126,9 @@ def test_config_defaults_reproduce_historical_behavior(tmp_path):
     assert cfg.staged_flagging is False and cfg.staged_params is None
 
 
-@pytest.mark.parametrize("protect", [(25.0, -130.0), (-130.0, 200.0),
-                                     (10.0, 10.0)])
+@pytest.mark.parametrize(
+    "protect", [(25.0, -130.0), (-130.0, 200.0), (10.0, 10.0)]
+)
 def test_config_rejects_bad_protect_window(tmp_path, protect):
     """Reversed, empty, or over-wide protect_kms is rejected."""
     # Each parametrized window must fail validation with a protect message.
@@ -143,12 +156,18 @@ def test_raw_dirs_globs_project_sessions_sorted(tmp_path):
     # without the raw.vegas suffix.
     cfg = make_cfg(tmp_path)
     # Make dirs out of order, plus a foreign project and a non-raw name.
-    for n in ("TEST_01_02.raw.vegas", "TEST_01_01.raw.vegas",
-              "OTHER_01.raw.vegas", "TEST_01_03.fits"):
+    for n in (
+        "TEST_01_02.raw.vegas",
+        "TEST_01_01.raw.vegas",
+        "OTHER_01.raw.vegas",
+        "TEST_01_03.fits",
+    ):
         (cfg.sdfits_dir / n).mkdir()
     # Action + assert.
-    assert [p.name for p in cfg.raw_dirs] == ["TEST_01_01.raw.vegas",
-                                              "TEST_01_02.raw.vegas"]
+    assert [p.name for p in cfg.raw_dirs] == [
+        "TEST_01_01.raw.vegas",
+        "TEST_01_02.raw.vegas",
+    ]
 
 
 def test_config_is_not_hashable(tmp_path):
@@ -162,6 +181,7 @@ def test_config_is_not_hashable(tmp_path):
 # --------------------------------------------------------------------------
 # Stage-1 statistics
 # --------------------------------------------------------------------------
+
 
 def test_is_outlier_high_is_one_sided_and_ignores_nan():
     """Only high outliers flag; NaN never flags."""
@@ -247,6 +267,7 @@ def test_scan_waterfall_caps_at_max_int():
 # Topocentric masks, fsw throw, cache naming, source discovery
 # --------------------------------------------------------------------------
 
+
 def test_topocentric_mask_halfwidth_is_inclusive():
     """Channels exactly at center +- halfwidth are masked."""
     f = np.array([99.0, 100.0, 101.0, 102.0, 103.0])
@@ -268,8 +289,11 @@ def test_topocentric_mask_restricted_entry_needs_a_session():
     assert not m.any()
 
 
-@pytest.mark.xfail(strict=True, reason="review finding B-N1: a bare-string "
-                   "session list is substring-matched ('s0' in 's06')")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding B-N1: a bare-string "
+    "session list is substring-matched ('s0' in 's06')",
+)
 def test_session_restriction_given_as_bare_string():
     """An entry restricted to "s06" must not mask session "s0"."""
     f = np.array([1e9])
@@ -280,10 +304,15 @@ def test_session_restriction_given_as_bare_string():
 def test_fs_throw_strips_padded_sig_and_filters_pol():
     """SIG values with padding parse; only the requested plnum counts."""
     # Setup: pl0 throw 2 MHz, pl1 rows with a different (wrong) throw.
-    idx = pd.DataFrame(dict(
-        SCAN=[1, 1, 1, 1], IFNUM=[0, 0, 0, 0], PLNUM=[0, 0, 1, 1],
-        SIG=["T ", " F", "T", "F"],
-        CRVAL1=[1.667e9, 1.665e9, 1.667e9, 1.660e9]))
+    idx = pd.DataFrame(
+        dict(
+            SCAN=[1, 1, 1, 1],
+            IFNUM=[0, 0, 0, 0],
+            PLNUM=[0, 0, 1, 1],
+            SIG=["T ", " F", "T", "F"],
+            CRVAL1=[1.667e9, 1.665e9, 1.667e9, 1.660e9],
+        )
+    )
     # Action + assert.
     assert fs_throw_hz(idx, [1], 0, 0) == pytest.approx(2.0e6)
     assert fs_throw_hz(idx, [1], 0, 1) == pytest.approx(7.0e6)
@@ -301,8 +330,10 @@ def test_cache_path_format(tmp_path):
 def test_sources_scans_default_and_custom_filter():
     """Default keeps OH_* objects; OBJECT is stripped; scans unique+sorted."""
     # Setup: an index-like mapping with padded OBJECTs and repeated scans.
-    sdf = {"OBJECT": np.array(["OH_1 ", "OH_1", "3C286", "OH_2", "OH_1"]),
-           "SCAN": np.array([7, 5, 3, 9, 7])}
+    sdf = {
+        "OBJECT": np.array(["OH_1 ", "OH_1", "3C286", "OH_2", "OH_1"]),
+        "SCAN": np.array([7, 5, 3, 9, 7]),
+    }
     # Action + assert: default predicate.
     assert _sources_scans(sdf) == {"OH_1": [5, 7], "OH_2": [9]}
     # Action + assert: custom predicate selects the calibrator only.
@@ -313,11 +344,13 @@ def test_sources_scans_default_and_custom_filter():
 # Masking helpers used by the staged path
 # --------------------------------------------------------------------------
 
+
 def test_nan_fill_masked_unions_masks_and_counts_total():
     """Existing + extra mask -> NaN in data, mask updated, total returned."""
     # Setup: channel 1 already masked; mask channel 3 extra.
-    spec = FakeSpec([1.0, 2.0, 3.0, 4.0, 5.0],
-                    mask=[False, True, False, False, False])
+    spec = FakeSpec(
+        [1.0, 2.0, 3.0, 4.0, 5.0], mask=[False, True, False, False, False]
+    )
     extra = np.array([False, False, False, True, False])
     # Action.
     n = _nan_fill_masked(spec, extra)
@@ -332,10 +365,13 @@ def test_protect_mask_topo_covers_every_line_of_the_if(tmp_path):
     """Both OH main lines' protect windows are masked in a shared IF."""
     # Setup: an IF holding OH1665 and OH1667; LSRK axis spanning both.
     rest = {"OH1665": 1.66540184e9, "OH1667": 1.66735903e9}
-    cfg = make_cfg(tmp_path, windows={
-        "IF12": {"ifnums": [1], "lines": ["OH1665", "OH1667"]}},
-        restfreqs=rest, protect_kms=(-10.0, 10.0),
-        analysis_kms=(-100.0, 100.0))
+    cfg = make_cfg(
+        tmp_path,
+        windows={"IF12": {"ifnums": [1], "lines": ["OH1665", "OH1667"]}},
+        restfreqs=rest,
+        protect_kms=(-10.0, 10.0),
+        analysis_kms=(-100.0, 100.0),
+    )
     f = np.linspace(1.6650e9, 1.6680e9, 3001)
     # Action.
     m = _protect_mask_topo(cfg, FakeAxisSpec(f), 1)
@@ -398,13 +434,23 @@ def test_line_guard_without_partner_spares_nothing():
 # Cache-level passes
 # --------------------------------------------------------------------------
 
+
 def _write_staged_pickle(cfg, session, name, ifnum, plnum, f_topo, y):
     """Write a frozen-schema payload with FakeSpec and its .topo.npy."""
     cfg.cache_dir.mkdir(parents=True, exist_ok=True)
     cp = cache_path(cfg, session, name, ifnum, plnum)
-    pay = dict(spec=FakeSpec(y), session=session, source="OH_x", name=name,
-               ifnum=ifnum, plnum=plnum, exposure=1.0, tsys=20.0, n_int=10,
-               n_flagged=0)
+    pay = dict(
+        spec=FakeSpec(y),
+        session=session,
+        source="OH_x",
+        name=name,
+        ifnum=ifnum,
+        plnum=plnum,
+        exposure=1.0,
+        tsys=20.0,
+        n_int=10,
+        n_flagged=0,
+    )
     # Pickle the payload where cache_path says the cache lookup expects it.
     with open(cp, "wb") as fh:
         pickle.dump(pay, fh)
@@ -439,8 +485,11 @@ def test_build_global_catalogue_empty_cache_returns_empty(tmp_path):
     assert cat == () and table.empty
 
 
-@pytest.mark.xfail(strict=True, reason="review finding B-R2: channel width "
-                   "is read from the first pickle; IndexError without one")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding B-R2: channel width "
+    "is read from the first pickle; IndexError without one",
+)
 def test_build_global_catalogue_without_pickles(tmp_path):
     """Candidate CSVs alone (pickles cleaned out) should not crash."""
     # Setup: one flagged candidate in two sessions' CSVs, no pickles.
@@ -448,9 +497,9 @@ def test_build_global_catalogue_without_pickles(tmp_path):
     cfg.cache_dir.mkdir(parents=True)
     # The same flagged carrier in both sessions' candidate CSVs.
     for s in ("s01", "s02"):
-        pd.DataFrame(dict(freq_hz=[1.6667e9], flagged=[True],
-                          session=[s])).to_csv(
-            cfg.cache_dir / f"{s}_carrier_candidates.csv", index=False)
+        pd.DataFrame(
+            dict(freq_hz=[1.6667e9], flagged=[True], session=[s])
+        ).to_csv(cfg.cache_dir / f"{s}_carrier_candidates.csv", index=False)
     # Action: should build (or at least decline cleanly), not IndexError.
     cat, table = build_global_catalogue(cfg, verbose=False)
     assert isinstance(cat, tuple)
@@ -460,14 +509,16 @@ def test_build_global_catalogue_without_pickles(tmp_path):
 # reduce_session / _reduce_staged orchestration (dysh replaced by fakes)
 # --------------------------------------------------------------------------
 
+
 def _fake_session(monkeypatch, cfg, objects=("OH_a",), scans=(1,)):
     """Patch GBTFITSLoad with an index-like dict; return the raw path."""
     path = cfg.sdfits_dir / f"{cfg.project}_05.raw.vegas"
     path.mkdir(exist_ok=True)
     obj = np.repeat(np.array(objects), len(scans))
     scn = np.tile(np.array(scans), len(objects))
-    monkeypatch.setattr(calibrate, "GBTFITSLoad",
-                        lambda p: {"OBJECT": obj, "SCAN": scn})
+    monkeypatch.setattr(
+        calibrate, "GBTFITSLoad", lambda p: {"OBJECT": obj, "SCAN": scn}
+    )
     return path
 
 
@@ -480,17 +531,23 @@ def test_cache_hit_ignores_config_changes(tmp_path, monkeypatch):
     """
     # Setup: pickles for both pols already cached; config now asks for
     # stage 6 carriers.
-    cfg = make_cfg(tmp_path, staged_flagging=True,
-                   global_carriers_hz=((1.6667e9, 1e3),),
-                   object_to_name=lambda s: s.lower())
+    cfg = make_cfg(
+        tmp_path,
+        staged_flagging=True,
+        global_carriers_hz=((1.6667e9, 1e3),),
+        object_to_name=lambda s: s.lower(),
+    )
     path = _fake_session(monkeypatch, cfg)
     cfg.cache_dir.mkdir(parents=True)
     # Pre-create both pols' cache files so the session looks already done.
     for p in (0, 1):
         cache_path(cfg, "s05", "oh_a", 0, p).touch()
     called = []
-    monkeypatch.setattr(calibrate, "_reduce_staged",
-                        lambda *a, **k: called.append(a) or ({}, None))
+    monkeypatch.setattr(
+        calibrate,
+        "_reduce_staged",
+        lambda *a, **k: called.append(a) or ({}, None),
+    )
     # Action.
     rows = calibrate.reduce_session(cfg, path, verbose=False)
     # Assert: nothing reduced; overwrite=True does reduce.
@@ -502,13 +559,16 @@ def test_cache_hit_ignores_config_changes(tmp_path, monkeypatch):
 def test_reduce_session_derives_session_label(tmp_path, monkeypatch):
     """'{project}_05.raw.vegas' is reduced as session 's05'."""
     # Setup: empty cache, staged reducer recording its session argument.
-    cfg = make_cfg(tmp_path, staged_flagging=True,
-                   object_to_name=lambda s: s.lower())
+    cfg = make_cfg(
+        tmp_path, staged_flagging=True, object_to_name=lambda s: s.lower()
+    )
     path = _fake_session(monkeypatch, cfg)
     seen = []
-    monkeypatch.setattr(calibrate, "_reduce_staged",
-                        lambda cfg, sdf, session, *a, **k:
-                        seen.append(session) or ({}, None))
+    monkeypatch.setattr(
+        calibrate,
+        "_reduce_staged",
+        lambda cfg, sdf, session, *a, **k: seen.append(session) or ({}, None),
+    )
     # Action + assert.
     calibrate.reduce_session(cfg, path, verbose=False)
     assert seen == ["s05"]
@@ -517,15 +577,21 @@ def test_reduce_session_derives_session_label(tmp_path, monkeypatch):
 def test_staged_partial_cache_rereduces_both_pols(tmp_path, monkeypatch):
     """With pl0 cached and pl1 missing, both pols must be reduced together."""
     # Setup: only the pl0 pickle exists.
-    cfg = make_cfg(tmp_path, staged_flagging=True,
-                   object_to_name=lambda s: s.lower())
+    cfg = make_cfg(
+        tmp_path, staged_flagging=True, object_to_name=lambda s: s.lower()
+    )
     path = _fake_session(monkeypatch, cfg)
     cfg.cache_dir.mkdir(parents=True)
     cache_path(cfg, "s05", "oh_a", 0, 0).touch()
     seen = []
-    monkeypatch.setattr(calibrate, "_reduce_staged",
-                        lambda cfg, sdf, session, src, name, scans, ifnum,
-                        plnums, *a, **k: seen.append(plnums) or ({}, None))
+    monkeypatch.setattr(
+        calibrate,
+        "_reduce_staged",
+        lambda cfg, sdf, session, src, name, scans, ifnum, plnums, *a, **k: seen.append(
+            plnums
+        )
+        or ({}, None),
+    )
     # Action.
     calibrate.reduce_session(cfg, path, verbose=False)
     # Assert: the group's mask must cover pl0 and pl1.
@@ -535,11 +601,16 @@ def test_staged_partial_cache_rereduces_both_pols(tmp_path, monkeypatch):
 def _reduced_once(tmp_path, monkeypatch, **cfgkw):
     """Reduce the fake session once (writing the stage-1 fingerprint), then
     pre-create both pols' pickles so the next call is a cache hit."""
-    cfg = make_cfg(tmp_path, staged_flagging=True,
-                   object_to_name=lambda s: s.lower(), **cfgkw)
+    cfg = make_cfg(
+        tmp_path,
+        staged_flagging=True,
+        object_to_name=lambda s: s.lower(),
+        **cfgkw,
+    )
     path = _fake_session(monkeypatch, cfg)
-    monkeypatch.setattr(calibrate, "_reduce_staged",
-                        lambda *a, **k: ({}, None))
+    monkeypatch.setattr(
+        calibrate, "_reduce_staged", lambda *a, **k: ({}, None)
+    )
     calibrate.reduce_session(cfg, path, verbose=False)
     for p in (0, 1):
         cache_path(cfg, "s05", "oh_a", 0, p).touch()
@@ -550,22 +621,24 @@ def test_cache_hit_with_changed_config_warns(tmp_path, monkeypatch):
     """B-R1: a cache hit under a changed stage-1 config warns, naming the
     changed field, instead of silently reusing stale pickles."""
     from dataclasses import replace
+
     cfg, path = _reduced_once(tmp_path, monkeypatch)
     cfg2 = replace(cfg, global_carriers_hz=((1.6667e9, 1e3),))
     with pytest.warns(UserWarning, match="global_carriers_hz"):
         rows = calibrate.reduce_session(cfg2, path, verbose=False)
-    assert rows == []          # still skipped: the warning is the fix
+    assert rows == []  # still skipped: the warning is the fix
 
 
 def test_partial_rerun_under_new_config_keeps_warning(tmp_path, monkeypatch):
     """Re-reducing only a missing pickle under a new config must not record
     the new config: the other pickles are still stale, so warn again."""
     from dataclasses import replace
+
     cfg, path = _reduced_once(tmp_path, monkeypatch)
     cfg2 = replace(cfg, rfi_topo_hz=((1.6205e9, 2e3),))
     for p in (0, 1):
         cache_path(cfg, "s05", "oh_a", 0, p).unlink()
-    cache_path(cfg, "s05", "oh_b", 0, 0).touch()   # unrelated, harmless
+    cache_path(cfg, "s05", "oh_b", 0, 0).touch()  # unrelated, harmless
     with pytest.warns(UserWarning, match="rfi_topo_hz"):
         calibrate.reduce_session(cfg2, path, verbose=False)
     with pytest.warns(UserWarning, match="rfi_topo_hz"):
@@ -575,6 +648,7 @@ def test_partial_rerun_under_new_config_keeps_warning(tmp_path, monkeypatch):
 def test_cache_hit_with_same_config_is_silent(tmp_path, monkeypatch):
     """No warning when the cached session was made with the same config."""
     import warnings
+
     cfg, path = _reduced_once(tmp_path, monkeypatch)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -584,8 +658,10 @@ def test_cache_hit_with_same_config_is_silent(tmp_path, monkeypatch):
 def test_cache_without_fingerprint_is_silent(tmp_path, monkeypatch):
     """Caches written before fingerprints existed (no sidecar) never warn."""
     import warnings
-    cfg = make_cfg(tmp_path, staged_flagging=True,
-                   object_to_name=lambda s: s.lower())
+
+    cfg = make_cfg(
+        tmp_path, staged_flagging=True, object_to_name=lambda s: s.lower()
+    )
     path = _fake_session(monkeypatch, cfg)
     cfg.cache_dir.mkdir(parents=True)
     for p in (0, 1):
@@ -616,6 +692,7 @@ class _ShortSdf:
 def test_reduce_staged_survives_a_source_with_only_short_scans(tmp_path):
     """A source whose only scan is short is skipped, not a crash."""
     cfg = make_cfg(tmp_path)
-    out, cand = calibrate._reduce_staged(cfg, _ShortSdf(), "s01", "OH_x",
-                                         "x", [1], 0, (0, 1), 0)
+    out, cand = calibrate._reduce_staged(
+        cfg, _ShortSdf(), "s01", "OH_x", "x", [1], 0, (0, 1), 0
+    )
     assert out == {} and cand is None

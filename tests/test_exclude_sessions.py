@@ -1,4 +1,5 @@
 """cfg.exclude_sessions: (session, position) pairs left out of every combine."""
+
 import pickle
 from types import SimpleNamespace
 
@@ -17,15 +18,23 @@ def _cache(tmp_path):
 
 def test_load_cache_skips_excluded_session_position(tmp_path, capsys):
     cache = _cache(tmp_path)
-    cfg = SimpleNamespace(cache_dir=cache, exclude_sessions=(("s25", "M31-3"),))
-    assert [p["session"] for p in combine.load_cache(cfg, "M31-3", [1], 0)] == ["s03"]
+    cfg = SimpleNamespace(
+        cache_dir=cache, exclude_sessions=(("s25", "M31-3"),)
+    )
+    assert [
+        p["session"] for p in combine.load_cache(cfg, "M31-3", [1], 0)
+    ] == ["s03"]
     assert "s25 if1_pl0 excluded" in capsys.readouterr().out
     # the same session stays in for another position
-    assert [p["session"] for p in combine.load_cache(cfg, "M31-5", [1], 0)] == ["s03", "s25"]
+    assert [
+        p["session"] for p in combine.load_cache(cfg, "M31-5", [1], 0)
+    ] == ["s03", "s25"]
 
 
 def test_load_cache_default_excludes_nothing(tmp_path):
     cache = _cache(tmp_path)
-    for cfg in (SimpleNamespace(cache_dir=cache, exclude_sessions=()),
-                SimpleNamespace(cache_dir=cache)):          # configs without the field
+    for cfg in (
+        SimpleNamespace(cache_dir=cache, exclude_sessions=()),
+        SimpleNamespace(cache_dir=cache),
+    ):  # configs without the field
         assert len(combine.load_cache(cfg, "M31-3", [1], 0)) == 2

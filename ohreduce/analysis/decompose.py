@@ -46,6 +46,7 @@ Arithmetic is unchanged; what changes is plumbing:
     ``bayes_decompose_fmol.py`` history) -- keep it nested exactly as
     below if this default is ever touched.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -94,10 +95,21 @@ def load_oh(cfg, name, window=None):
     return v[m], t[m], noise
 
 
-def decompose_spectrum(v, t, noise, prior_line_area, prior_fwhm,
-                        prior_velocity, max_n_clouds, ylabel="Ta_K",
-                        seed=42, bic_threshold=10.0, sample_kwargs=None,
-                        trace_path=None, ordered=False):
+def decompose_spectrum(
+    v,
+    t,
+    noise,
+    prior_line_area,
+    prior_fwhm,
+    prior_velocity,
+    max_n_clouds,
+    ylabel="Ta_K",
+    seed=42,
+    bic_threshold=10.0,
+    sample_kwargs=None,
+    trace_path=None,
+    ordered=False,
+):
     """Bayesian Gaussian-component decomposition of one spectrum.
 
     Generic core of ``bayes_decompose.decompose``: fits an increasing
@@ -140,22 +152,40 @@ def decompose_spectrum(v, t, noise, prior_line_area, prior_fwhm,
     # Default sampler settings (target_accept must stay nested inside
     # nuts_kwargs -- see the module docstring).
     if sample_kwargs is None:
-        sample_kwargs = dict(chains=2, draws=500, tune=500, cores=2,
-                             nuts_kwargs={"target_accept": 0.9})
+        sample_kwargs = dict(
+            chains=2,
+            draws=500,
+            tune=500,
+            cores=2,
+            nuts_kwargs={"target_accept": 0.9},
+        )
 
     # Build the model family (1..max_n_clouds Gaussians, constant
     # baseline), attach priors and likelihood, then let Optimize fit each
     # and keep the BIC-preferred one.
     data = {"observation": SpecData(v, t, noise, xlabel="VLSR", ylabel=ylabel)}
-    opt = Optimize(GaussModel, data, max_n_clouds=max_n_clouds,
-                   baseline_degree=0, seed=seed, verbose=False)
-    opt.add_priors(prior_line_area=prior_line_area, prior_fwhm=prior_fwhm,
-                   prior_velocity=prior_velocity, ordered=ordered)
+    opt = Optimize(
+        GaussModel,
+        data,
+        max_n_clouds=max_n_clouds,
+        baseline_degree=0,
+        seed=seed,
+        verbose=False,
+    )
+    opt.add_priors(
+        prior_line_area=prior_line_area,
+        prior_fwhm=prior_fwhm,
+        prior_velocity=prior_velocity,
+        ordered=ordered,
+    )
     opt.add_likelihood()
     # Run the BIC-driven search over 0..max_n_clouds cloud models.
     try:
-        opt.optimize(bic_threshold=bic_threshold, approx=True,
-                     sample_kwargs=sample_kwargs)
+        opt.optimize(
+            bic_threshold=bic_threshold,
+            approx=True,
+            sample_kwargs=sample_kwargs,
+        )
     except KeyError:
         # bayes_spec 1.9 bug: when the null (zero-cloud) hypothesis is
         # within bic_threshold of the minimum BIC, optimize() indexes
@@ -172,8 +202,10 @@ def decompose_spectrum(v, t, noise, prior_line_area, prior_fwhm,
     if trace_path is not None:
         best.trace.to_netcdf(str(trace_path))
 
-    return [dict(n_clouds=best.n_clouds, **row)
-            for row in component_rows(best.trace, best.n_clouds)]
+    return [
+        dict(n_clouds=best.n_clouds, **row)
+        for row in component_rows(best.trace, best.n_clouds)
+    ]
 
 
 def component_rows(trace, n_clouds):
@@ -193,8 +225,7 @@ def component_rows(trace, n_clouds):
     model (km/s, km/s, K km/s).
     """
     # Prefer the label-corrected group if bayes_spec produced one.
-    p = (trace.solution_0 if hasattr(trace, "solution_0")
-         else trace.posterior)
+    p = trace.solution_0 if hasattr(trace, "solution_0") else trace.posterior
 
     def stat(name_, fn):
         """Reduce variable ``name_`` over (chain, draw) with ``fn``."""
@@ -203,13 +234,23 @@ def component_rows(trace, n_clouds):
     rows = []
     # One row per cloud index (the reductions return a per-cloud array).
     for i in range(n_clouds):
-        rows.append(dict(
-            comp=i,
-            velocity=float(stat("velocity", lambda x, dim: x.mean(dim))[i]),
-            velocity_sd=float(stat("velocity", lambda x, dim: x.std(dim))[i]),
-            fwhm=float(stat("fwhm", lambda x, dim: x.mean(dim))[i]),
-            fwhm_sd=float(stat("fwhm", lambda x, dim: x.std(dim))[i]),
-            line_area=float(stat("line_area", lambda x, dim: x.mean(dim))[i]),
-            line_area_sd=float(stat("line_area", lambda x, dim: x.std(dim))[i]),
-        ))
+        rows.append(
+            dict(
+                comp=i,
+                velocity=float(
+                    stat("velocity", lambda x, dim: x.mean(dim))[i]
+                ),
+                velocity_sd=float(
+                    stat("velocity", lambda x, dim: x.std(dim))[i]
+                ),
+                fwhm=float(stat("fwhm", lambda x, dim: x.mean(dim))[i]),
+                fwhm_sd=float(stat("fwhm", lambda x, dim: x.std(dim))[i]),
+                line_area=float(
+                    stat("line_area", lambda x, dim: x.mean(dim))[i]
+                ),
+                line_area_sd=float(
+                    stat("line_area", lambda x, dim: x.std(dim))[i]
+                ),
+            )
+        )
     return rows

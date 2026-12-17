@@ -7,6 +7,7 @@ by RFI spikes, line residuals or NaN channels.  These tests pin that:
 a source scan forbids the old ad-hoc estimators, and behavioural checks
 show the analysis noise is robust to outliers and to a baseline offset.
 """
+
 import ast
 from pathlib import Path
 
@@ -48,15 +49,21 @@ def test_no_ad_hoc_noise_estimators_in_package():
         # Collect the line ranges of the exempt functions in this module.
         for fn in ast.walk(tree):
             # mad_sigma itself, and the posterior-width helper.
-            if isinstance(fn, ast.FunctionDef) and fn.name in ("mad_sigma",
-                                                               "component_rows"):
+            if isinstance(fn, ast.FunctionDef) and fn.name in (
+                "mad_sigma",
+                "component_rows",
+            ):
                 skip.update(range(fn.lineno, fn.end_lineno + 1))
         # Anything left is an ad-hoc estimator.
         for lineno, text in _noise_like_calls(tree):
             # Outside an exempt function: record it as a violation.
             if lineno not in skip:
-                offenders.append(f"{path.relative_to(PKG.parent)}:{lineno}: {text}")
-    assert not offenders, "use baseline.mad_sigma instead:\n" + "\n".join(offenders)
+                offenders.append(
+                    f"{path.relative_to(PKG.parent)}:{lineno}: {text}"
+                )
+    assert not offenders, "use baseline.mad_sigma instead:\n" + "\n".join(
+        offenders
+    )
 
 
 def test_mad_sigma_matches_std_for_gaussian_and_ignores_spikes():
@@ -105,6 +112,7 @@ def test_scaleheight_rms_is_offset_invariant(monkeypatch):
     from ohreduce import products
     from ohreduce.analysis import scaleheight
     from types import SimpleNamespace
+
     # Setup: one position, noise only; HI loader returns a flat spectrum.
     rng = np.random.default_rng(3)
     v = np.arange(-250.0, 150.0, 0.5)
@@ -115,10 +123,12 @@ def test_scaleheight_rms_is_offset_invariant(monkeypatch):
 
     def ew(offset):
         """eW for the noise spectrum shifted by ``offset`` K."""
-        monkeypatch.setattr(products, "read_post",
-                            lambda *a, **k: (v, noise + offset))
-        rows = scaleheight.integrals(cfg, lambda n: hi, lambda n: (108.0, 1.0),
-                                     -100.0, -50.0, ["A"])
+        monkeypatch.setattr(
+            products, "read_post", lambda *a, **k: (v, noise + offset)
+        )
+        rows = scaleheight.integrals(
+            cfg, lambda n: hi, lambda n: (108.0, 1.0), -100.0, -50.0, ["A"]
+        )
         return rows[0]["eW"]
 
     # Assert: a 5 mK offset (2.5 sigma) leaves eW unchanged.

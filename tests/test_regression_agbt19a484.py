@@ -7,6 +7,7 @@ and the reference products under ~/AGBT19A_484_outergalaxy/Reduced, and
 the ``agbt19a484_cfg`` fixture from conftest.py.  Comparisons are exact
 (np.array_equal), column by column, CSV by CSV.
 """
+
 import shutil
 from pathlib import Path
 
@@ -37,6 +38,7 @@ def rebuilt(agbt19a484_cfg):
 
     # Stages 2-3: combine every position x window, then baseline all.
     from ohreduce import combine, products
+
     # Every position ...
     for name in cfg.positions:
         # ... times every IF window: combine, then write the prebaseline CSVs.
@@ -78,7 +80,9 @@ def _assert_identical(new_csv, ref_csv):
         a, b = new[col].to_numpy(), ref[col].to_numpy()
         # Float columns: exact equality, NaN in the same places counts as equal.
         if a.dtype.kind == "f":
-            assert np.array_equal(a, b, equal_nan=True), f"{ref_csv.name}:{col}"
+            assert np.array_equal(
+                a, b, equal_nan=True
+            ), f"{ref_csv.name}:{col}"
         else:
             assert (a == b).all(), f"{ref_csv.name}:{col}"
 
@@ -105,8 +109,12 @@ def test_one_session_calibrates_end_to_end(agbt19a484_cfg, tmp_path_factory):
     """Spot-check stage 1 runs (not part of the identical-products gate)."""
     from dataclasses import replace
     from ohreduce import calibrate
+
     # Redirect output to a temp tree so the gate's cache is untouched.
-    cfg = replace(agbt19a484_cfg,
-                  reduced_dir=tmp_path_factory.mktemp("stage1"))
-    calibrate.reduce_session(cfg, cfg.raw_dirs[3], verbose=False)  # session 04 (smallest, 3 scans)
+    cfg = replace(
+        agbt19a484_cfg, reduced_dir=tmp_path_factory.mktemp("stage1")
+    )
+    calibrate.reduce_session(
+        cfg, cfg.raw_dirs[3], verbose=False
+    )  # session 04 (smallest, 3 scans)
     assert any(cfg.cache_dir.glob("s04_*_if1_pl0.pkl"))

@@ -50,6 +50,7 @@ split out into thin ``cfg``-parameterised wrappers (no module-level
 project state -- every public function takes ``cfg: ProjectConfig`` as
 its first argument, except the pure array-level math functions).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -70,6 +71,7 @@ MIN_NOTCH_DELAY_US = 0.4
 # --------------------------------------------------------------------------
 # Pure math (verbatim numerical bodies, array-level API)
 # --------------------------------------------------------------------------
+
 
 def _detrend(f, y, mask, order=5):
     """Robust poly over the full band on line-free channels. (verbatim)
@@ -129,7 +131,7 @@ def delay_spectrum_arrays(f_hz, y, mask, max_delay_us=3.0, n_grid=1200):
     resid = _detrend(f_mhz, y, mask)
     # Delay grid, us.  Lower bound 0.05 us (20 MHz period) is already
     # slower than the band; anything that slow is baseline, not ripple.
-    tau = np.linspace(0.05, max_delay_us, n_grid)      # us <-> 1/MHz
+    tau = np.linspace(0.05, max_delay_us, n_grid)  # us <-> 1/MHz
     # Lomb-Scargle on the line-free channels only: the masked science
     # window is a gap, not zero-filled, so no line power leaks in.
     ls = LombScargle(f_mhz[mask], resid[mask])
@@ -169,7 +171,7 @@ def find_ripples(tau, amp, nsigma=5.0):
             while j + 1 < len(tau) and above[j + 1]:
                 j += 1
             # Report the run's maximum (best delay estimate).
-            k = i + int(np.argmax(amp[i:j + 1]))
+            k = i + int(np.argmax(amp[i : j + 1]))
             peaks.append((float(tau[k]), float(amp[k])))
             i = j + 1
         else:
@@ -177,8 +179,9 @@ def find_ripples(tau, amp, nsigma=5.0):
     return peaks
 
 
-def harmonic_filter(f_hz, y, mask, delays_us, poly_order=5,
-                     min_delay_us=MIN_NOTCH_DELAY_US):
+def harmonic_filter(
+    f_hz, y, mask, delays_us, poly_order=5, min_delay_us=MIN_NOTCH_DELAY_US
+):
     """
     Sequential, signal-protected ripple removal.
 
@@ -232,6 +235,7 @@ def harmonic_filter(f_hz, y, mask, delays_us, poly_order=5,
 # Project-level wrappers (cfg-parameterised I/O; no module-level state)
 # --------------------------------------------------------------------------
 
+
 def _load_band(cfg, name, pol="II", line="OH1667"):
     """Full-band pre-baseline spectrum of one product vs frequency (Hz).
 
@@ -282,8 +286,9 @@ def _load_band(cfg, name, pol="II", line="OH1667"):
     return f[keep], y[keep], linefree[keep]
 
 
-def delay_spectrum(cfg, name, pol="II", max_delay_us=3.0, n_grid=1200,
-                   line="OH1667"):
+def delay_spectrum(
+    cfg, name, pol="II", max_delay_us=3.0, n_grid=1200, line="OH1667"
+):
     """Project-level wrapper: read one position's pre-baseline band from
     ``cfg.pre_dir`` (product of ``line``) and compute its delay-space
     periodogram.
@@ -303,8 +308,9 @@ def delay_spectrum(cfg, name, pol="II", max_delay_us=3.0, n_grid=1200,
     return tau, amp, resid, mask, f
 
 
-def survey(cfg, positions=None, pol="II", nsigma=5.0, verbose=True,
-           line="OH1667"):
+def survey(
+    cfg, positions=None, pol="II", nsigma=5.0, verbose=True, line="OH1667"
+):
     """Ripple diagnostic for every position; returns a summary table.
 
     ``line`` picks the product (default OH 1667, the 1666 window).
@@ -329,25 +335,43 @@ def survey(cfg, positions=None, pol="II", nsigma=5.0, verbose=True,
         rms0 = 1e3 * float(mad_sigma(resid[mask]))
         # amplitude specifically at the documented 1.4 MHz (0.714 us)
         i14 = np.argmin(np.abs(tau - 1.0 / 1.4))
-        rows.append(dict(name=name, rms_linefree_mK=rms0,
-                         amp_at_1p4MHz_mK=1e3 * float(amp[i14]),
-                         floor_mK=1e3 * float(np.median(amp)),
-                         n_peaks=len(peaks),
-                         peaks_us=[round(p[0], 3) for p in peaks],
-                         peaks_amp_mK=[round(1e3 * p[1], 2) for p in peaks]))
+        rows.append(
+            dict(
+                name=name,
+                rms_linefree_mK=rms0,
+                amp_at_1p4MHz_mK=1e3 * float(amp[i14]),
+                floor_mK=1e3 * float(np.median(amp)),
+                n_peaks=len(peaks),
+                peaks_us=[round(p[0], 3) for p in peaks],
+                peaks_amp_mK=[round(1e3 * p[1], 2) for p in peaks],
+            )
+        )
         # Progress line per position.
         if verbose:
-            print(f"  {name}: line-free rms {rms0:.2f} mK, "
-                  f"A(1.4 MHz) = {1e3*amp[i14]:.2f} mK, "
-                  f"{len(peaks)} peaks {rows[-1]['peaks_us']}", flush=True)
+            print(
+                f"  {name}: line-free rms {rms0:.2f} mK, "
+                f"A(1.4 MHz) = {1e3*amp[i14]:.2f} mK, "
+                f"{len(peaks)} peaks {rows[-1]['peaks_us']}",
+                flush=True,
+            )
     df = pd.DataFrame(rows)
     suffix = "" if line == "OH1667" else f"_{line}"
-    df.to_csv(cfg.reduced_dir / f"fourier_ripple_survey{suffix}.csv", index=False)
+    df.to_csv(
+        cfg.reduced_dir / f"fourier_ripple_survey{suffix}.csv", index=False
+    )
     return df
 
 
-def injection_test(cfg, name="148+3", delays_us=(0.714,), amp_k=0.005,
-                   fwhm_kms=60.0, v0_kms=-70.0, pol="II", line="OH1667"):
+def injection_test(
+    cfg,
+    name="148+3",
+    delays_us=(0.714,),
+    amp_k=0.005,
+    fwhm_kms=60.0,
+    v0_kms=-70.0,
+    pol="II",
+    line="OH1667",
+):
     """Verify the harmonic filter does not absorb a broad injected line.
 
     Adds a Gaussian of peak ``amp_k`` (K), FWHM ``fwhm_kms`` and centre

@@ -73,6 +73,7 @@ History: extracted from the AGBT19A_484 project's ``reduction/pipeline.py``
 ``reduce_session``, ``_cache_path``); the flagging arithmetic is unchanged,
 only the project-specific lookups became ``cfg`` fields.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -95,10 +96,10 @@ from dysh.fits.gbtfitsload import GBTFITSLoad
 
 from .baseline import mad_sigma, velocity_kms, window_channel_index
 
-
 # --------------------------------------------------------------------------
 # Robust statistics helper (verbatim from pipeline.py)
 # --------------------------------------------------------------------------
+
 
 def _is_outlier_high(x, nsigma):
     """One-sided robust outlier test: ``x > median(x) + nsigma * MAD-sigma(x)``.
@@ -123,9 +124,17 @@ def _is_outlier_high(x, nsigma):
 # Stage 1 -- per-dump flagging
 # --------------------------------------------------------------------------
 
-def detect_bad_dumps(waterfall, win_idx=None, edge_frac=0.06,
-                     sigma_rms=5.0, sigma_peak=8.0, sigma_win=6.0,
-                     sigma_broad=5.0, broad_width=96):
+
+def detect_bad_dumps(
+    waterfall,
+    win_idx=None,
+    edge_frac=0.06,
+    sigma_rms=5.0,
+    sigma_peak=8.0,
+    sigma_win=6.0,
+    sigma_broad=5.0,
+    broad_width=96,
+):
     """Flag whole integrations (dumps) that are RFI outliers.
 
     Stage 1 of both reduction paths.  Each dump is compared with the scan's
@@ -185,8 +194,9 @@ def detect_bad_dumps(waterfall, win_idx=None, edge_frac=0.06,
     # the noise by ~sqrt(broad_width), exposing a low, wide bump.  NaN -> 0
     # because uniform_filter1d would spread NaN over the whole boxcar.
     if broad_width and broad_width > 1 and (hi - lo) > broad_width:
-        sm = uniform_filter1d(np.nan_to_num(resid), size=int(broad_width),
-                              axis=1, mode="nearest")
+        sm = uniform_filter1d(
+            np.nan_to_num(resid), size=int(broad_width), axis=1, mode="nearest"
+        )
         bad |= _is_outlier_high(np.nanmax(np.abs(sm), axis=1), sigma_broad)
 
     # Science-window test on the FULL-axis channels in win_idx (not trimmed
@@ -253,6 +263,7 @@ def _scan_waterfall(so, max_int=128):
 # Per-session reduction with caching
 # --------------------------------------------------------------------------
 
+
 def topocentric_rfi_mask(freq_hz, rfi_topo_hz, throw_hz=None, session=None):
     """Boolean channel mask for fixed-topocentric RFI carriers.
 
@@ -306,8 +317,11 @@ def fs_throw_hz(index, scans, ifnum, plnum):
     Returns None when either phase is absent (not a frequency-switched scan).
     """
     # Rows of this IF/pol in the requested scans; both phases share them.
-    g = index[index["SCAN"].isin(list(scans)) & (index["IFNUM"] == ifnum)
-              & (index["PLNUM"] == plnum)]
+    g = index[
+        index["SCAN"].isin(list(scans))
+        & (index["IFNUM"] == ifnum)
+        & (index["PLNUM"] == plnum)
+    ]
     # SIG is stored as the FITS logical "T"/"F" (sometimes space-padded).
     sig = g[g["SIG"].astype(str).str.strip() == "T"]["CRVAL1"]
     ref = g[g["SIG"].astype(str).str.strip() == "F"]["CRVAL1"]
@@ -336,9 +350,16 @@ def cache_path(cfg, session, name, ifnum, plnum):
 # different config can warn instead of silently reusing stale pickles
 # (review B-R1).  Callables (source_filter, scan_selector, object_to_name)
 # cannot be fingerprinted reliably and are NOT covered.
-STAGE1_FIELDS = ("windows", "restfreqs", "protect_kms", "rfi_topo_hz",
-                 "staged_flagging", "staged_params", "global_carriers_hz",
-                 "simple_flagging")
+STAGE1_FIELDS = (
+    "windows",
+    "restfreqs",
+    "protect_kms",
+    "rfi_topo_hz",
+    "staged_flagging",
+    "staged_params",
+    "global_carriers_hz",
+    "simple_flagging",
+)
 
 
 def _stage1_config(cfg):
@@ -362,23 +383,32 @@ def _check_fingerprint(cfg, session):
         return True
     old = json.loads(fp.read_text())["config"]
     new = _stage1_config(cfg)
-    changed = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+    changed = sorted(
+        k for k in set(old) | set(new) if old.get(k) != new.get(k)
+    )
     if changed:
-        warnings.warn(f"{session}: stage-1 cache was made with a different "
-                      f"config ({', '.join(changed)} changed); cached pickles "
-                      f"are reused as-is. Re-run with overwrite=True to apply "
-                      f"the new config.", UserWarning, stacklevel=3)
+        warnings.warn(
+            f"{session}: stage-1 cache was made with a different "
+            f"config ({', '.join(changed)} changed); cached pickles "
+            f"are reused as-is. Re-run with overwrite=True to apply "
+            f"the new config.",
+            UserWarning,
+            stacklevel=3,
+        )
     return not changed
 
 
 def _write_fingerprint(cfg, session):
     """Record the stage-1 config this session's cache was made with."""
     cfg_vals = _stage1_config(cfg)
-    digest = hashlib.sha256(json.dumps(cfg_vals, sort_keys=True)
-                            .encode()).hexdigest()
+    digest = hashlib.sha256(
+        json.dumps(cfg_vals, sort_keys=True).encode()
+    ).hexdigest()
     _fingerprint_path(cfg, session).write_text(
-        json.dumps(dict(sha256=digest, config=cfg_vals), indent=1,
-                   sort_keys=True))
+        json.dumps(
+            dict(sha256=digest, config=cfg_vals), indent=1, sort_keys=True
+        )
+    )
 
 
 def _sources_scans(sdf, source_filter=None):
@@ -429,8 +459,16 @@ def select_scans(cfg, sdf, src, scans, ifnum):
     return [int(s) for s in sel(sdf, src, scans, ifnum)]
 
 
-def _line_guard(spec_by_pol, partner_idx, f_lsr, rests, cols, guard_kms=2.0,
-                veto_nsigma=3.0, hp_size=41):
+def _line_guard(
+    spec_by_pol,
+    partner_idx,
+    f_lsr,
+    rests,
+    cols,
+    guard_kms=2.0,
+    veto_nsigma=3.0,
+    hp_size=41,
+):
     """Channels of ``cols`` that a REAL line occupies, and so must not be masked.
 
     A catalogued carrier frequency can drift onto a science velocity in some
@@ -465,13 +503,18 @@ def _line_guard(spec_by_pol, partner_idx, f_lsr, rests, cols, guard_kms=2.0,
     Always all-False in a single-line IF (no partner to confirm with).
     """
     from .staged_flagging import C_KMS, _highpass
+
     out = np.zeros(np.asarray(cols, bool).size, bool)
     # Without a partner line there is no test; nothing is spared.
     if partner_idx is None or not np.any(np.asarray(partner_idx) >= 0):
         return out
     # Channel width in km/s (radio convention, mean rest frequency) and the
     # guard half-width in channels, at least one.
-    dv = float(np.median(np.abs(np.diff(f_lsr)))) / float(np.mean(rests)) * C_KMS
+    dv = (
+        float(np.median(np.abs(np.diff(f_lsr))))
+        / float(np.mean(rests))
+        * C_KMS
+    )
     w = max(int(round(guard_kms / abs(dv))), 1)
     # Per-pol significance spectra: high-pass away the bandpass, then
     # divide by the MAD sigma of the inner 88% of the band (edges excluded).
@@ -481,8 +524,10 @@ def _line_guard(spec_by_pol, partner_idx, f_lsr, rests, cols, guard_kms=2.0,
     for y in spec_by_pol.values():
         hp = _highpass(np.asarray(y, float), hp_size)
         n = hp.size
-        s = float(mad_sigma(hp[int(0.06 * n):int(0.94 * n)]))
-        zs.append(np.nan_to_num(hp / s) if np.isfinite(s) and s > 0 else np.zeros(n))
+        s = float(mad_sigma(hp[int(0.06 * n) : int(0.94 * n)]))
+        zs.append(
+            np.nan_to_num(hp / s) if np.isfinite(s) and s > 0 else np.zeros(n)
+        )
     # For each candidate: look for same-sign signal in +-w channels around
     # it AND around its partner, in the same pol.  A real OH line (emission
     # or absorption) appears in both main lines at one velocity; a carrier
@@ -494,11 +539,12 @@ def _line_guard(spec_by_pol, partner_idx, f_lsr, rests, cols, guard_kms=2.0,
             continue
         # Test each pol on its own; one pol showing a real line is enough.
         for z in zs:
-            own = z[max(c - w, 0):c + w + 1]
-            oth = z[max(j - w, 0):j + w + 1]
+            own = z[max(c - w, 0) : c + w + 1]
+            oth = z[max(j - w, 0) : j + w + 1]
             # Same-sign signal at BOTH main lines: a real OH line, so lift the mask.
-            if (own.max() >= veto_nsigma and oth.max() >= veto_nsigma) or \
-               (own.min() <= -veto_nsigma and oth.min() <= -veto_nsigma):
+            if (own.max() >= veto_nsigma and oth.max() >= veto_nsigma) or (
+                own.min() <= -veto_nsigma and oth.min() <= -veto_nsigma
+            ):
                 out[c] = True
                 break
     return out
@@ -560,6 +606,7 @@ def _line_protect_mask(cfg, f_lsr, ifnum):
     Returns bool (nchan,).
     """
     from .staged_flagging import C_KMS
+
     f_lsr = np.asarray(f_lsr, float)
     m = np.zeros(f_lsr.size, bool)
     # Every line of every window that contains this IF.
@@ -575,8 +622,19 @@ def _line_protect_mask(cfg, f_lsr, ifnum):
     return m
 
 
-def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
-                   verbose=True, capture=None):
+def _reduce_staged(
+    cfg,
+    sdf,
+    session,
+    src,
+    name,
+    scans,
+    ifnum,
+    plnums,
+    fdnum,
+    verbose=True,
+    capture=None,
+):
     """Staged flagging for one (session, source, IF).
 
     Returns ``({plnum: payload}, candidates)``.
@@ -640,29 +698,45 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
         source is skipped with a note instead of aborting the session;
         review B-B1).
     """
-    from .staged_flagging import (bad_scans_by_delay, carrier_waterfall_flags,
-                                  partner_line_index, scan_channel_flags,
-                                  scan_delay_ratio, session_carrier_mask,
-                                  steady_line_veto, sumthreshold_mask,
-                                  waterfall_channel_mask, waterfall_moment_flags)
+    from .staged_flagging import (
+        bad_scans_by_delay,
+        carrier_waterfall_flags,
+        partner_line_index,
+        scan_channel_flags,
+        scan_delay_ratio,
+        session_carrier_mask,
+        steady_line_veto,
+        sumthreshold_mask,
+        waterfall_channel_mask,
+        waterfall_moment_flags,
+    )
     from dysh.spectra.scan import ScanBlock
+
     # Per-stage kwargs overrides; {} when staged_params is None.
     params = dict(getattr(cfg, "staged_params", None) or {})
     # Every line in this IF and its rest frequency [Hz] (two for the shared
     # OH 1665/1667 IF, which enables the partner-line test).
-    lines = [ln for w in cfg.windows.values() if ifnum in w["ifnums"]
-             for ln in w["lines"]]
+    lines = [
+        ln
+        for w in cfg.windows.values()
+        if ifnum in w["ifnums"]
+        for ln in w["lines"]
+    ]
     rests = [cfg.restfreqs[ln] for ln in lines]
     # Each line's own protected range, in line order (review B-4: the partner
     # map used the global protect_kms while the protect mask used these).
-    line_ranges = [cfg.line_protect_kms(wn, ln) for wn, w in cfg.windows.items()
-                   if ifnum in w["ifnums"] for ln in w["lines"]]
+    line_ranges = [
+        cfg.line_protect_kms(wn, ln)
+        for wn, w in cfg.windows.items()
+        if ifnum in w["ifnums"]
+        for ln in w["lines"]
+    ]
     # Stage-2b kwargs; "steady_veto" (True or a kwargs dict for
     # staged_flagging.steady_line_veto) is consumed here, not passed on.
     s2b = dict(params.get("stage2b", {}))
     veto_kw = s2b.pop("steady_veto", None)
     veto_kw = {} if veto_kw is True else (dict(veto_kw) if veto_kw else None)
-    results2b = []                   # (flags, z) per scan average, for the veto
+    results2b = []  # (flags, z) per scan average, for the veto
     # blocks: {plnum: ScanBlock with masks}; qa: {plnum: per-pol counters}.
     blocks, qa = {}, {}
     moment_rows = []
@@ -680,16 +754,24 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
         # Calibrate + fold this pol; flags already in sdf are honoured.
         # A failing pol is skipped and simply absent from the output.
         try:
-            sb = sdf.getfs(scan=scans, fdnum=fdnum, ifnum=ifnum, plnum=plnum,
-                           fold=True, apply_flags=True)
+            sb = sdf.getfs(
+                scan=scans,
+                fdnum=fdnum,
+                ifnum=ifnum,
+                plnum=plnum,
+                fold=True,
+                apply_flags=True,
+            )
         except Exception as e:
-            print(f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}")
+            print(
+                f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}"
+            )
             continue
         n_int = n_bad = n_cells = n_st = 0
         wander = []
         if capture is not None:
             capture["scans"][plnum] = []
-        kept = []                    # (scan, waterfall after stages 1-2) for the moment test
+        kept = []  # (scan, waterfall after stages 1-2) for the moment test
         for so in sb:
             # cal: masked array (ndump, nchan) [K] of folded calibrated
             # dumps.  Fewer than 4 dumps cannot support the robust per-dump
@@ -713,17 +795,21 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
             ref.set_frame("lsrk")
             vel = velocity_kms(ref, cfg.ref_restfreq(ifnum))
             win_idx = window_channel_index(
-                vel, cfg.protect_ranges(cfg.window_of(ifnum)))
-            bad = detect_bad_dumps(wf, win_idx=win_idx)                      # 1
+                vel, cfg.protect_ranges(cfg.window_of(ifnum))
+            )
+            bad = detect_bad_dumps(wf, win_idx=win_idx)  # 1
             # Stage 2: per-cell (dump x channel) flags on the waterfall with
             # the bad dumps already blanked, so they do not set the noise.
             wf2 = np.where(bad[:, None], np.nan, wf)
-            m2 = waterfall_channel_mask(wf2, **params.get("stage2", {}))     # 2
+            m2 = waterfall_channel_mask(wf2, **params.get("stage2", {}))  # 2
             # 2s (opt-in): SumThreshold on the same residual, for moderate RFI
             # extended in frequency or time below the stage-2 cell cut.
             mst = None
             if params.get("sumthreshold") is not None:
-                mst = sumthreshold_mask(wf2, prior=m2, **params["sumthreshold"]) & ~m2
+                mst = (
+                    sumthreshold_mask(wf2, prior=m2, **params["sumthreshold"])
+                    & ~m2
+                )
                 mst[bad] = False
                 n_st += int(mst.sum())
             m2s = m2 if mst is None else (m2 | mst)
@@ -733,10 +819,16 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
             cal.mask = np.ma.getmaskarray(cal) | bad[:, None] | m2s
             kept.append((so, np.where(m2s, np.nan, wf2)))
             if capture is not None:
-                rec = dict(scan=int(getattr(so, "scan", -1)),
-                           wf=wf.astype(np.float32), stage1=bad.copy(), stage2=m2.copy(),
-                           sumthreshold=None if mst is None else mst.copy(),
-                           moments=None, stage6=None, dropped=False)
+                rec = dict(
+                    scan=int(getattr(so, "scan", -1)),
+                    wf=wf.astype(np.float32),
+                    stage1=bad.copy(),
+                    stage2=m2.copy(),
+                    sumthreshold=None if mst is None else mst.copy(),
+                    moments=None,
+                    stage6=None,
+                    dropped=False,
+                )
                 capture["scans"][plnum].append(rec)
                 cap_scans[id(so)] = rec
             # QA counters; stage-2 cells are counted only in good dumps.
@@ -746,16 +838,21 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
             # Stage 2b on this scan's average (OR-ed into the session-wide
             # scanmask) and the 2c wander ratio of the same average.  A
             # failure costs only this scan's 2b test; NaN never drops a scan.
-            try:                                                             # 2b
-                sa = np.ma.filled(np.ma.asarray(so.timeaverage(weights="tsys")._data,
-                                                float), np.nan)
-                fl2b, z2b = scan_channel_flags(sa, protect, partner,
-                                               return_z=True, **s2b)
+            try:  # 2b
+                sa = np.ma.filled(
+                    np.ma.asarray(so.timeaverage(weights="tsys")._data, float),
+                    np.nan,
+                )
+                fl2b, z2b = scan_channel_flags(
+                    sa, protect, partner, return_z=True, **s2b
+                )
                 scanmask |= fl2b
                 results2b.append((fl2b, z2b))
                 wander.append(scan_delay_ratio(f_lsr, sa, rests))
             except Exception as e:
-                print(f"  ! scan average failed {session} {name} if{ifnum} pl{plnum}: {e}")
+                print(
+                    f"  ! scan average failed {session} {name} if{ifnum} pl{plnum}: {e}"
+                )
                 wander.append(np.nan)
         # 2m: higher moments over time (opt-in diagnostic): channels with
         #     sparse bursts below the stage-2 cell cut.  Reported always when
@@ -783,13 +880,21 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
             if n_mom and f_topo is not None:
                 # Record each moment-flagged channel at its topocentric frequency.
                 for c in np.flatnonzero(chans):
-                    moment_rows.append(dict(session=session, source=src, name=name,
-                                            ifnum=ifnum, plnum=plnum,
-                                            freq_hz=float(f_topo[c]),
-                                            in_protect=bool(protect[c]),
-                                            z_skew=float(mom["z_skew"][c]),
-                                            z_kurt=float(mom["z_kurt"][c]),
-                                            n=int(mom["n"][c]), excised=excise))
+                    moment_rows.append(
+                        dict(
+                            session=session,
+                            source=src,
+                            name=name,
+                            ifnum=ifnum,
+                            plnum=plnum,
+                            freq_hz=float(f_topo[c]),
+                            in_protect=bool(protect[c]),
+                            z_skew=float(mom["z_skew"][c]),
+                            z_kurt=float(mom["z_kurt"][c]),
+                            n=int(mom["n"][c]),
+                            excised=excise,
+                        )
+                    )
         # 2c: drop whole scans with window-scale baseline wander (opt-in):
         # delay power at 5-35 us over the scan's own white floor
         sq = params.get("scan_quality")
@@ -797,7 +902,11 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
         if sq is not None:
             # `usable` is filtered exactly like the loop above, so it lines
             # up one-to-one with `wander`.
-            usable = [so for so in sb if so.calibrated is not None and len(so.calibrated) >= 4]
+            usable = [
+                so
+                for so in sb
+                if so.calibrated is not None and len(so.calibrated) >= 4
+            ]
             bad_sc = bad_scans_by_delay(wander, **sq)
             # Rebuild the block without the wandering scans, but never drop
             # them all (a pol with no data at all would be worse).  Short
@@ -810,18 +919,26 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
                         cap_scans[id(so)]["dropped"] = True
         blocks[plnum] = sb
         # n_mom = -1 marks "moments stage off" for the report.
-        qa[plnum] = dict(n_int=n_int, n_bad=n_bad, n_cells=n_cells, n_drop=n_drop,
-                         n_st=n_st if params.get("sumthreshold") is not None else -1,
-                         wander=[float(w) for w in wander],
-                         n_mom=n_mom if mp is not None else -1, n_mom_cells=n_mom_cells)
+        qa[plnum] = dict(
+            n_int=n_int,
+            n_bad=n_bad,
+            n_cells=n_cells,
+            n_drop=n_drop,
+            n_st=n_st if params.get("sumthreshold") is not None else -1,
+            wander=[float(w) for w in wander],
+            n_mom=n_mom if mp is not None else -1,
+            n_mom_cells=n_mom_cells,
+        )
     # getfs failed for every pol: nothing to average.
     if not blocks:
         return {}, None
     # No scan of any pol had >= 4 dumps, so stages 1-2 never ran and there
     # is no topocentric axis: skip this source rather than crash (B-B1).
     if f_topo is None:
-        print(f"  ! {session} {name} if{ifnum}: no scan with >= 4 integrations; "
-              f"skipped")
+        print(
+            f"  ! {session} {name} if{ifnum}: no scan with >= 4 integrations; "
+            f"skipped"
+        )
         return {}, None
     # 6  targeted re-test of the global carrier catalogue, where its time
     #    structure is visible.  A catalogued carrier is a candidate in every
@@ -835,7 +952,9 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     if cat:
         # Channels covered by catalogue entries on this session's
         # topocentric axis (no fold ghosts: only the carriers are re-tested).
-        cols = np.flatnonzero(topocentric_rfi_mask(f_topo, cat, session=session))
+        cols = np.flatnonzero(
+            topocentric_rfi_mask(f_topo, cat, session=session)
+        )
         if cols.size:
             # Pool every usable scan of every pol, so the steady/bursty
             # decision sees the session's full integration time.
@@ -846,10 +965,15 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
                 for so in sb:
                     # Same >= 4 dump filter as stages 1-2, so short scans stay out.
                     if so.calibrated is not None and len(so.calibrated) >= 4:
-                        wfs.append(np.ma.filled(np.ma.asarray(so.calibrated, float), np.nan))
+                        wfs.append(
+                            np.ma.filled(
+                                np.ma.asarray(so.calibrated, float), np.nan
+                            )
+                        )
                         where.append((p, so))
-            dumps, steady, _ = carrier_waterfall_flags(wfs, cols,
-                                                       **params.get("stage6", {}))
+            dumps, steady, _ = carrier_waterfall_flags(
+                wfs, cols, **params.get("stage6", {})
+            )
             # Bursts: mask the flagged (dump, carrier-channel) cells only.
             for (p, so), dm in zip(where, dumps):
                 m = np.ma.getmaskarray(so.calibrated).copy()
@@ -865,23 +989,31 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     # 2b veto (opt-in, review B-2): in an IF with no partner line, drop the
     #    channels whose feature is steady over every scan and pol (a line),
     #    leaving them to stages 4 and 6.
-    if veto_kw is not None and results2b and not np.any(np.asarray(partner) >= 0):
+    if (
+        veto_kw is not None
+        and results2b
+        and not np.any(np.asarray(partner) >= 0)
+    ):
         scanmask = steady_line_veto(results2b, **veto_kw)
     # 3  time-average each pol on the topocentric axis.  The session-wide
     #    stage-2b channels are masked in every scan first, so all scans and
     #    pols enter the average with the same coverage.
     tas = {}
-    for p, sb in blocks.items():                                             # 3
+    for p, sb in blocks.items():  # 3
         # Each scan of this pol's block gets the session-wide 2b channels.
         for so in sb:
             # Only scans that went through stages 1-2 (>= 4 dumps) are touched.
             if so.calibrated is not None and len(so.calibrated) >= 4:
-                so.calibrated.mask = np.ma.getmaskarray(so.calibrated) | scanmask[None, :]
+                so.calibrated.mask = (
+                    np.ma.getmaskarray(so.calibrated) | scanmask[None, :]
+                )
         # A failing timeaverage drops only this pol from the session output.
         try:
             tas[p] = sb.timeaverage(weights="tsys")
         except Exception as e:
-            print(f"  ! timeaverage failed {session} {name} if{ifnum} pl{p}: {e}")
+            print(
+                f"  ! timeaverage failed {session} {name} if{ifnum} pl{p}: {e}"
+            )
     # No pol could be averaged: no pickle for this (source, IF).
     if not tas:
         return {}, None
@@ -891,10 +1023,18 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     p0 = sorted(tas)[0]
     lsr_ratio = float(np.nanmedian(f_lsr / f_topo))
     throw = fs_throw_hz(sdf._index, scans, ifnum, p0)
-    spec = {p: np.ma.filled(np.ma.asarray(tas[p]._data, float), np.nan) for p in tas}
-    masks4, cand = session_carrier_mask(f_topo, spec, protect, throw_hz=throw,
-                                        partner_idx=partner,
-                                        **params.get("stage4", {}))           # 4
+    spec = {
+        p: np.ma.filled(np.ma.asarray(tas[p]._data, float), np.nan)
+        for p in tas
+    }
+    masks4, cand = session_carrier_mask(
+        f_topo,
+        spec,
+        protect,
+        throw_hz=throw,
+        partner_idx=partner,
+        **params.get("stage4", {}),
+    )  # 4
     rfi = tuple(getattr(cfg, "rfi_topo_hz", ()) or ())
     # ONE mask for all pols: the pols carry different pre-baseline offsets
     # (hundreds of mK), so a channel kept in one pol but masked in the other
@@ -902,8 +1042,14 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     # Stage 6 steady carriers are spared where both OH main lines show a
     # real line at that velocity (a carrier drifted onto the science line).
     if stage6.any():
-        stage6 &= ~_line_guard(spec, partner, f_lsr, rests, stage6,
-                               **params.get("stage6_guard", {}))
+        stage6 &= ~_line_guard(
+            spec,
+            partner,
+            f_lsr,
+            rests,
+            stage6,
+            **params.get("stage6_guard", {}),
+        )
     # Union over stages 2b, 6, 4 (every pol), anything already masked or
     # non-finite in ANY pol, and the configured topocentric carriers.
     union = scanmask.copy() | stage6
@@ -921,33 +1067,67 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     pf = params.get("prefold")
     if pf is not None and throw:
         from . import prefold as _pf
+
         try:
             D = _pf.signed_throw_hz(sdf._index, scans, ifnum, p0)
-            halves = {p: _pf.half_averages(sdf, blocks[p], scans, fdnum, ifnum, p,
-                                           f_topo, D) for p in tas}
+            halves = {
+                p: _pf.half_averages(
+                    sdf, blocks[p], scans, fdnum, ifnum, p, f_topo, D
+                )
+                for p in tas
+            }
             # Channels masked for a reason other than a ghost are never refilled.
             exclude = scanmask | stage6
             if rfi:
-                exclude = exclude | topocentric_rfi_mask(f_topo, rfi, None, session=session)
+                exclude = exclude | topocentric_rfi_mask(
+                    f_topo, rfi, None, session=session
+                )
             for p, ta in tas.items():
-                exclude = exclude | np.ma.getmaskarray(ta._data) | ~np.isfinite(spec[p])
+                exclude = (
+                    exclude
+                    | np.ma.getmaskarray(ta._data)
+                    | ~np.isfinite(spec[p])
+                )
             recovered, rec_vals, _, _ = _pf.recover_ghost_channels(
-                f_topo, spec, halves, union, D, exclude=exclude,
-                **{**_pf.DEFAULTS, **dict(pf)})
+                f_topo,
+                spec,
+                halves,
+                union,
+                D,
+                exclude=exclude,
+                **{**_pf.DEFAULTS, **dict(pf)},
+            )
         except Exception as e:
-            print(f"  ! prefold failed {session} {name} if{ifnum}: {e}; union kept")
+            print(
+                f"  ! prefold failed {session} {name} if{ifnum}: {e}; union kept"
+            )
             recovered = None
     if capture is not None:
         capture.update(
-            session=session, source=src, name=name, ifnum=ifnum, throw_hz=throw,
-            f_topo=f_topo, f_lsr=f_lsr, protect=protect, stage2b=scanmask.copy(),
+            session=session,
+            source=src,
+            name=name,
+            ifnum=ifnum,
+            throw_hz=throw,
+            f_topo=f_topo,
+            f_lsr=f_lsr,
+            protect=protect,
+            stage2b=scanmask.copy(),
             stage6_steady=stage6.copy(),
-            stage4={p: masks4.get(p, np.zeros(f_topo.size, bool)).copy() for p in tas},
-            rfi=(topocentric_rfi_mask(f_topo, rfi, throw, session=session) if rfi
-                 else np.zeros(f_topo.size, bool)),
+            stage4={
+                p: masks4.get(p, np.zeros(f_topo.size, bool)).copy()
+                for p in tas
+            },
+            rfi=(
+                topocentric_rfi_mask(f_topo, rfi, throw, session=session)
+                if rfi
+                else np.zeros(f_topo.size, bool)
+            ),
             union=union.copy(),
             prefold=None if recovered is None else recovered.copy(),
-            average_flagged={}, params=params)
+            average_flagged={},
+            params=params,
+        )
     # Apply the one union to every pol while still topocentric, THEN move
     # the spectrum to LSRK for the cross-session combine.
     out = {}
@@ -962,21 +1142,35 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
         n_masked = _nan_fill_masked(ta, final)
         if capture is not None:
             capture["average_flagged"][p] = np.ma.filled(
-                np.ma.asarray(ta._data, float), np.nan).copy()
+                np.ma.asarray(ta._data, float), np.nan
+            ).copy()
         ta.set_frame("lsrk")
         # Frozen payload keys first; the _* keys are popped by
         # reduce_session (note _n_stage4 is the WHOLE union, not stage 4).
-        out[p] = dict(spec=ta, session=session, source=src, name=name,
-                      ifnum=ifnum, plnum=p,
-                      exposure=float(ta.meta.get("EXPOSURE", np.nan)),
-                      tsys=float(ta.meta.get("TSYS", np.nan)),
-                      n_int=qa[p]["n_int"], n_flagged=qa[p]["n_bad"],
-                      _f_topo=f_topo, _n_masked=n_masked, _n_cells=qa[p]["n_cells"],
-                      _n_stage4=int(union.sum()), _n_scan=int(scanmask.sum()),
-                      _n_drop=qa[p]["n_drop"], _wander=qa[p]["wander"],
-                      _n_stage6=int(stage6.sum()), _n_stage6_dump=n6_dump,
-                      _n_moments=qa[p]["n_mom"], _n_moment_cells=qa[p]["n_mom_cells"],
-                      _moment_rows=[r for r in moment_rows if r["plnum"] == p])
+        out[p] = dict(
+            spec=ta,
+            session=session,
+            source=src,
+            name=name,
+            ifnum=ifnum,
+            plnum=p,
+            exposure=float(ta.meta.get("EXPOSURE", np.nan)),
+            tsys=float(ta.meta.get("TSYS", np.nan)),
+            n_int=qa[p]["n_int"],
+            n_flagged=qa[p]["n_bad"],
+            _f_topo=f_topo,
+            _n_masked=n_masked,
+            _n_cells=qa[p]["n_cells"],
+            _n_stage4=int(union.sum()),
+            _n_scan=int(scanmask.sum()),
+            _n_drop=qa[p]["n_drop"],
+            _wander=qa[p]["wander"],
+            _n_stage6=int(stage6.sum()),
+            _n_stage6_dump=n6_dump,
+            _n_moments=qa[p]["n_mom"],
+            _n_moment_cells=qa[p]["n_mom_cells"],
+            _moment_rows=[r for r in moment_rows if r["plnum"] == p],
+        )
         if recovered is not None:
             out[p]["_prefold"] = recovered.copy()
         if qa[p]["n_st"] >= 0:
@@ -984,13 +1178,19 @@ def _reduce_staged(cfg, sdf, session, src, name, scans, ifnum, plnums, fdnum,
     # Tag the stage-4 candidates for the per-session CSV, which
     # build_global_catalogue later reads.
     if cand is not None:
-        cand = cand.assign(session=session, source=src, name=name, ifnum=ifnum,
-                           lsr_ratio=lsr_ratio)
+        cand = cand.assign(
+            session=session,
+            source=src,
+            name=name,
+            ifnum=ifnum,
+            lsr_ratio=lsr_ratio,
+        )
     return out, cand
 
 
-def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
-                   verbose=True):
+def reduce_session(
+    cfg, path, plnums=(0, 1), fdnum=0, overwrite=False, verbose=True
+):
     """
     Stage-1 flag + Tsys-weighted time-average every (source, IF, pol) of one
     session; pickle each averaged Spectrum (+ QA metadata) to the cache.
@@ -1035,7 +1235,9 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
     path = Path(path)
     # "AGBT19A_484_05.raw.vegas" -> "s05": the session label in every cache
     # file name and QA table.
-    session = path.name.replace(".raw.vegas", "").replace(cfg.project + "_", "s")
+    session = path.name.replace(".raw.vegas", "").replace(
+        cfg.project + "_", "s"
+    )
     cfg.cache_dir.mkdir(parents=True, exist_ok=True)
 
     # Every IF named by any window; IFs outside cfg.windows are ignored.
@@ -1089,8 +1291,18 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
         cands = []
         # One staged reduction (one shared mask) per group.
         for (src, name, scans, ifnum), pls in groups.items():
-            out, cand = _reduce_staged(cfg, sdf, session, src, name, list(scans),
-                                       ifnum, tuple(sorted(pls)), fdnum, verbose)
+            out, cand = _reduce_staged(
+                cfg,
+                sdf,
+                session,
+                src,
+                name,
+                list(scans),
+                ifnum,
+                tuple(sorted(pls)),
+                fdnum,
+                verbose,
+            )
             # Keep non-empty stage-4 candidate tables for the session CSV.
             if cand is not None and len(cand):
                 cands.append(cand)
@@ -1105,28 +1317,49 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
                 if rec is not None:
                     # Channels refilled at half weight (topocentric indices).
                     np.save(cp.with_suffix(".prefold.npy"), rec)
-                extra = {k: pay.pop(k) for k in ("_n_masked", "_n_cells", "_n_stage4",
-                                                 "_n_scan", "_n_drop", "_wander",
-                                                 "_n_stage6", "_n_stage6_dump",
-                                                 "_n_moments", "_n_moment_cells",
-                                                 "_moment_rows")}
+                extra = {
+                    k: pay.pop(k)
+                    for k in (
+                        "_n_masked",
+                        "_n_cells",
+                        "_n_stage4",
+                        "_n_scan",
+                        "_n_drop",
+                        "_wander",
+                        "_n_stage6",
+                        "_n_stage6_dump",
+                        "_n_moments",
+                        "_n_moment_cells",
+                        "_moment_rows",
+                    )
+                }
                 moment_rows_all.extend(extra["_moment_rows"])
                 # Pickle the frozen-schema payload: this is the stage-1 cache entry.
                 with open(cp, "wb") as f:
                     pickle.dump(pay, f)
-                flag_rows.append(dict(session=session, source=src, name=name,
-                                      ifnum=ifnum, plnum=p, n_int=pay["n_int"],
-                                      n_flagged=pay["n_flagged"],
-                                      n_cells_stage2=extra["_n_cells"],
-                                      n_chan_stage2b=extra["_n_scan"],
-                                      n_scans_dropped=extra["_n_drop"],
-                                      wander_ratios=";".join(f"{w:.2f}" for w in extra["_wander"]),
-                                      n_chan_stage4=extra["_n_stage4"],
-                                      n_chan_stage6=extra["_n_stage6"],
-                                      n_cells_stage6=extra["_n_stage6_dump"],
-                                      n_chan_moments=extra["_n_moments"],
-                                      n_cells_moments=extra["_n_moment_cells"],
-                                      n_chan_masked=extra["_n_masked"]))
+                flag_rows.append(
+                    dict(
+                        session=session,
+                        source=src,
+                        name=name,
+                        ifnum=ifnum,
+                        plnum=p,
+                        n_int=pay["n_int"],
+                        n_flagged=pay["n_flagged"],
+                        n_cells_stage2=extra["_n_cells"],
+                        n_chan_stage2b=extra["_n_scan"],
+                        n_scans_dropped=extra["_n_drop"],
+                        wander_ratios=";".join(
+                            f"{w:.2f}" for w in extra["_wander"]
+                        ),
+                        n_chan_stage4=extra["_n_stage4"],
+                        n_chan_stage6=extra["_n_stage6"],
+                        n_cells_stage6=extra["_n_stage6_dump"],
+                        n_chan_moments=extra["_n_moments"],
+                        n_cells_moments=extra["_n_moment_cells"],
+                        n_chan_masked=extra["_n_masked"],
+                    )
+                )
                 if rec is not None:
                     flag_rows[-1]["n_chan_prefold"] = int(rec.sum())
                 if n_st is not None:
@@ -1134,31 +1367,40 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
                 # One-line per-pol summary; the moments part appears only
                 # when that stage is on (n_moments = -1 when off).
                 if verbose:
-                    print(f"  {session} {name} if{ifnum} pl{p}: stage1 "
-                          f"{pay['n_flagged']}/{pay['n_int']} dumps, stage2 "
-                          f"{extra['_n_cells']} cells, scan-level {extra['_n_scan']} chan, "
-                          f"{extra['_n_drop']} scans dropped (wander), "
-                          f"stage6 {extra['_n_stage6']} chan + "
-                          f"{extra['_n_stage6_dump']} dump-cells, "
-                          + (f"moments {extra['_n_moments']} chan "
-                             f"({extra['_n_moment_cells']} cells excised), "
-                             if extra['_n_moments'] >= 0 else "") +
-                          f"masked union {extra['_n_stage4']} chan, "
-                          f"{extra['_n_masked']} chan masked in average")
+                    print(
+                        f"  {session} {name} if{ifnum} pl{p}: stage1 "
+                        f"{pay['n_flagged']}/{pay['n_int']} dumps, stage2 "
+                        f"{extra['_n_cells']} cells, scan-level {extra['_n_scan']} chan, "
+                        f"{extra['_n_drop']} scans dropped (wander), "
+                        f"stage6 {extra['_n_stage6']} chan + "
+                        f"{extra['_n_stage6_dump']} dump-cells, "
+                        + (
+                            f"moments {extra['_n_moments']} chan "
+                            f"({extra['_n_moment_cells']} cells excised), "
+                            if extra["_n_moments"] >= 0
+                            else ""
+                        )
+                        + f"masked union {extra['_n_stage4']} chan, "
+                        f"{extra['_n_masked']} chan masked in average"
+                    )
         # Session-level CSVs.  Each is written only when this call produced
         # rows, and then holds only this call's rows: a partial re-run
         # replaces the file with a subset; an empty run leaves an old file.
         if cands:
-            pd.concat(cands).to_csv(cfg.cache_dir / f"{session}_carrier_candidates.csv",
-                                    index=False)
+            pd.concat(cands).to_csv(
+                cfg.cache_dir / f"{session}_carrier_candidates.csv",
+                index=False,
+            )
         # Moment rows exist only when stage 2m is enabled.
         if moment_rows_all:
             pd.DataFrame(moment_rows_all).to_csv(
-                cfg.cache_dir / f"{session}_moment_channels.csv", index=False)
+                cfg.cache_dir / f"{session}_moment_channels.csv", index=False
+            )
         # Per-pol QA summary of this call's reductions.
         if flag_rows:
-            pd.DataFrame(flag_rows).to_csv(cfg.cache_dir / f"{session}_flags.csv",
-                                           index=False)
+            pd.DataFrame(flag_rows).to_csv(
+                cfg.cache_dir / f"{session}_flags.csv", index=False
+            )
         if same_cfg:
             _write_fingerprint(cfg, session)
         return flag_rows
@@ -1168,10 +1410,14 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
     # by interpolation; Tsys cut per scan; then getfs/timeaverage as below.
     if getattr(cfg, "simple_flagging", None) is not None:
         from . import simple as _simple
-        flag_rows = _simple.reduce_todo(cfg, sdf, session, todo, fdnum, verbose)
+
+        flag_rows = _simple.reduce_todo(
+            cfg, sdf, session, todo, fdnum, verbose
+        )
         if flag_rows:
-            pd.DataFrame(flag_rows).to_csv(cfg.cache_dir / f"{session}_flags.csv",
-                                           index=False)
+            pd.DataFrame(flag_rows).to_csv(
+                cfg.cache_dir / f"{session}_flags.csv", index=False
+            )
         if same_cfg:
             _write_fingerprint(cfg, session)
         return flag_rows
@@ -1184,10 +1430,18 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
         cp = cache_path(cfg, session, name, ifnum, plnum)
         # getfs failure (e.g. this IF/pol absent in these scans): no pickle.
         try:
-            sb = sdf.getfs(scan=scans, fdnum=fdnum, ifnum=ifnum, plnum=plnum,
-                           fold=True, apply_flags=True)
+            sb = sdf.getfs(
+                scan=scans,
+                fdnum=fdnum,
+                ifnum=ifnum,
+                plnum=plnum,
+                fold=True,
+                apply_flags=True,
+            )
         except Exception as e:
-            print(f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}")
+            print(
+                f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}"
+            )
             continue
 
         # Stage 1: per-scan waterfall -> per-dump flags
@@ -1204,7 +1458,8 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
             ref.set_frame("lsrk")
             vel = velocity_kms(ref, cfg.ref_restfreq(ifnum))
             win_idx = window_channel_index(
-                vel, cfg.protect_ranges(cfg.window_of(ifnum)))
+                vel, cfg.protect_ranges(cfg.window_of(ifnum))
+            )
             # Map waterfall rows back to integration numbers for sdf.flag.
             bad = detect_bad_dumps(wf, win_idx=win_idx)
             bad_ints = [int(intnums[i]) for i in np.where(bad)[0]]
@@ -1213,53 +1468,89 @@ def reduce_session(cfg, path, plnums=(0, 1), fdnum=0, overwrite=False,
             # Record the flags in the GBTFITSLoad (needs a real scan number);
             # dysh then drops these dumps, with their exposure, on getfs.
             if bad_ints and scan >= 0:
-                sdf.flag(scan=scan, ifnum=ifnum, plnum=plnum,
-                         fdnum=fdnum, intnum=bad_ints)
-                flag_rows.append(dict(session=session, source=src, name=name,
-                                      ifnum=ifnum, plnum=plnum, scan=scan,
-                                      n_int=len(intnums),
-                                      n_flagged=len(bad_ints),
-                                      bad_ints=bad_ints))
+                sdf.flag(
+                    scan=scan,
+                    ifnum=ifnum,
+                    plnum=plnum,
+                    fdnum=fdnum,
+                    intnum=bad_ints,
+                )
+                flag_rows.append(
+                    dict(
+                        session=session,
+                        source=src,
+                        name=name,
+                        ifnum=ifnum,
+                        plnum=plnum,
+                        scan=scan,
+                        n_int=len(intnums),
+                        n_flagged=len(bad_ints),
+                        bad_ints=bad_ints,
+                    )
+                )
 
         # Session time-average with flags applied: a second getfs is needed
         # because flags set via sdf.flag only take effect on calibration.
         # Any failure skips this (source, IF, pol) without a pickle.
         try:
-            sb2 = sdf.getfs(scan=scans, fdnum=fdnum, ifnum=ifnum, plnum=plnum,
-                            fold=True, apply_flags=True)
+            sb2 = sdf.getfs(
+                scan=scans,
+                fdnum=fdnum,
+                ifnum=ifnum,
+                plnum=plnum,
+                fold=True,
+                apply_flags=True,
+            )
             ta = sb2.timeaverage(weights="tsys")
             rfi = tuple(getattr(cfg, "rfi_topo_hz", ()) or ())
             if rfi:
                 # the axis is still topocentric here -- mask before set_frame
                 throw = fs_throw_hz(sdf._index, scans, ifnum, plnum)
                 rmask = topocentric_rfi_mask(
-                    ta.spectral_axis.to_value("Hz"), rfi, throw, session=session)
+                    ta.spectral_axis.to_value("Hz"),
+                    rfi,
+                    throw,
+                    session=session,
+                )
                 # Blank the carrier channels in the average (NaN = masked downstream).
                 if rmask.any():
                     ta._data[rmask] = np.nan
                 # Report how many topocentric-RFI channels were masked.
                 if verbose:
-                    print(f"  {session} {name} if{ifnum} pl{plnum}: "
-                          f"{int(rmask.sum())} topocentric-RFI channels masked")
+                    print(
+                        f"  {session} {name} if{ifnum} pl{plnum}: "
+                        f"{int(rmask.sum())} topocentric-RFI channels masked"
+                    )
             ta.set_frame("lsrk")
         except Exception as e:
-            print(f"  ! timeaverage failed {session} {name} if{ifnum} pl{plnum}: {e}")
+            print(
+                f"  ! timeaverage failed {session} {name} if{ifnum} pl{plnum}: {e}"
+            )
             continue
 
         # The frozen payload schema (see module docstring).
-        payload = dict(spec=ta, session=session, source=src, name=name,
-                       ifnum=ifnum, plnum=plnum,
-                       exposure=float(ta.meta.get("EXPOSURE", np.nan)),
-                       tsys=float(ta.meta.get("TSYS", np.nan)),
-                       n_int=n_int_tot, n_flagged=n_flag_tot)
+        payload = dict(
+            spec=ta,
+            session=session,
+            source=src,
+            name=name,
+            ifnum=ifnum,
+            plnum=plnum,
+            exposure=float(ta.meta.get("EXPOSURE", np.nan)),
+            tsys=float(ta.meta.get("TSYS", np.nan)),
+            n_int=n_int_tot,
+            n_flagged=n_flag_tot,
+        )
         # Write the cache pickle for this (session, position, IF, pol).
         with open(cp, "wb") as f:
             pickle.dump(payload, f)
         # One summary line: flagged dumps, exposure and Tsys.
         if verbose:
-            print(f"  {session} {name} if{ifnum} pl{plnum}: "
-                  f"{n_flag_tot}/{n_int_tot} dumps flagged, "
-                  f"exp={payload['exposure']:.0f}s, Tsys={payload['tsys']:.1f}K")
+            print(
+                f"  {session} {name} if{ifnum} pl{plnum}: "
+                f"{n_flag_tot}/{n_int_tot} dumps flagged, "
+                f"exp={payload['exposure']:.0f}s, Tsys={payload['tsys']:.1f}K"
+            )
 
     # One row per scan that had flagged dumps (this call's rows only).
     if flag_rows:
@@ -1296,7 +1587,9 @@ def apply_recurring_carriers(cfg, carriers, verbose=True):
             pay = pickle.load(f)
         # Mask on the topocentric sidecar axis: it is channel-aligned with
         # the (now LSRK) spectrum, so the mask indexes it directly.
-        m = topocentric_rfi_mask(np.load(topo), carriers, session=pay["session"])
+        m = topocentric_rfi_mask(
+            np.load(topo), carriers, session=pay["session"]
+        )
         # No carrier falls in this spectrum's band or session: leave it as is.
         if not m.any():
             continue
@@ -1328,8 +1621,12 @@ def stack_catalogue_carriers(cfg, catalogue=None, verbose=True, **test):
     add them to ``rfi_topo_hz`` for a re-reduction.  Returns the test table.
     """
     from .staged_flagging import catalogue_stack_test
-    cat = tuple(catalogue if catalogue is not None
-                else (getattr(cfg, "global_carriers_hz", ()) or ()))
+
+    cat = tuple(
+        catalogue
+        if catalogue is not None
+        else (getattr(cfg, "global_carriers_hz", ()) or ())
+    )
     records = []
     # Every cached session average that has a topocentric sidecar.
     for cp in sorted(cfg.cache_dir.glob("s*_if*_pl*.pkl")):
@@ -1342,8 +1639,10 @@ def stack_catalogue_carriers(cfg, catalogue=None, verbose=True, **test):
         records.append((np.load(topo), y))
     table = catalogue_stack_test(cat, records, **test)
     if verbose:
-        print(f"stage 6b: {int(table.flagged.sum())} of {len(table)} catalogue "
-              f"entries present in the stack of {len(records)} session averages")
+        print(
+            f"stage 6b: {int(table.flagged.sum())} of {len(table)} catalogue "
+            f"entries present in the stack of {len(records)} session averages"
+        )
     return table
 
 
@@ -1376,36 +1675,56 @@ def build_global_catalogue(cfg, stage5_table=None, verbose=True, **catalogue):
     is a legacy one without a sidecar, and uses one width for all IFs.
     """
     from .staged_flagging import global_carrier_catalogue
+
     parts = []
     # Stage-4 rows: one row per candidate, attributed to its own session.
     for csv in sorted(cfg.cache_dir.glob("s*_carrier_candidates.csv")):
         t = pd.read_csv(csv)
         # Skip empty candidate CSVs (sessions with no stage-4 candidates).
         if len(t):
-            parts.append(pd.DataFrame(dict(freq_hz=t.freq_hz, flagged=t.flagged.astype(bool),
-                                           sessions=[frozenset([x]) for x in t.session],
-                                           stage5=False)))
+            parts.append(
+                pd.DataFrame(
+                    dict(
+                        freq_hz=t.freq_hz,
+                        flagged=t.flagged.astype(bool),
+                        sessions=[frozenset([x]) for x in t.session],
+                        stage5=False,
+                    )
+                )
+            )
     # Stage-5 rows: attributed to every session of their epoch group, and
     # marked stage5=True (a stack is already a recurrence test).
     if stage5_table is not None and len(stage5_table):
         t = stage5_table
-        parts.append(pd.DataFrame(dict(freq_hz=t.freq_hz, flagged=t.flagged.astype(bool),
-                                       sessions=[frozenset(g.split(",")) for g in t.group],
-                                       stage5=True)))
+        parts.append(
+            pd.DataFrame(
+                dict(
+                    freq_hz=t.freq_hz,
+                    flagged=t.flagged.astype(bool),
+                    sessions=[frozenset(g.split(",")) for g in t.group],
+                    stage5=True,
+                )
+            )
+        )
     # No candidate rows anywhere: return an empty catalogue.
     if not parts:
         return (), pd.DataFrame()
     # Channel width [Hz] from the first pickle's topocentric sidecar; sets
     # the catalogue half-widths (halfwidth_chan channels).
     first = sorted(cfg.cache_dir.glob("s*_if*_pl*.pkl"))[0]
-    df_hz = float(np.median(np.abs(np.diff(np.load(first.with_suffix(".topo.npy"))))))
-    cat, table = global_carrier_catalogue(pd.concat(parts, ignore_index=True), df_hz,
-                                          **catalogue)
+    df_hz = float(
+        np.median(np.abs(np.diff(np.load(first.with_suffix(".topo.npy")))))
+    )
+    cat, table = global_carrier_catalogue(
+        pd.concat(parts, ignore_index=True), df_hz, **catalogue
+    )
     # Summarize the catalogue size and the clusters behind it.
     if verbose:
-        print(f"stage 6 catalogue: {len(cat)} entries from "
-              f"{int(table.carrier.sum()) if len(table) else 0} clusters "
-              f"(re-tested per session on the waterfall)")
+        print(
+            f"stage 6 catalogue: {len(cat)} entries from "
+            f"{int(table.carrier.sum()) if len(table) else 0} clusters "
+            f"(re-tested per session on the waterfall)"
+        )
     return cat, table
 
 
@@ -1431,8 +1750,14 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
     The fsw throw (for fold ghosts) is read from the raw index of the
     group's first session; if that fails the ghosts are silently skipped.
     """
-    from .staged_flagging import (C_KMS, epoch_groups, partner_line_index,
-                                  session_carrier_mask, topocentric_stack)
+    from .staged_flagging import (
+        C_KMS,
+        epoch_groups,
+        partner_line_index,
+        session_carrier_mask,
+        topocentric_stack,
+    )
+
     # Load every staged pickle (with sidecar): topocentric and LSRK axes
     # [Hz], the masked data, and the session's frame shift [km/s].
     recs = []
@@ -1448,9 +1773,17 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
         ft = np.load(topo)
         fl = pay["spec"].spectral_axis.to_value("Hz")
         y = np.array(np.ma.getdata(pay["spec"]._data), float)
-        recs.append(dict(session=pay["session"], ifnum=pay["ifnum"], plnum=pay["plnum"],
-                         f_topo=ft, f_lsr=fl, y=y,
-                         vshift=float((np.nanmedian(fl / ft) - 1) * C_KMS)))
+        recs.append(
+            dict(
+                session=pay["session"],
+                ifnum=pay["ifnum"],
+                plnum=pay["plnum"],
+                f_topo=ft,
+                f_lsr=fl,
+                y=y,
+                vshift=float((np.nanmedian(fl / ft) - 1) * C_KMS),
+            )
+        )
     # No staged pickles in the cache: nothing to stack.
     if not recs:
         return (), pd.DataFrame()
@@ -1468,7 +1801,9 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
         gset = frozenset(g)
         # Each IF present in the cache, within this epoch group.
         for ifnum in sorted({r["ifnum"] for r in recs}):
-            sel = [r for r in recs if r["session"] in gset and r["ifnum"] == ifnum]
+            sel = [
+                r for r in recs if r["session"] in gset and r["ifnum"] == ifnum
+            ]
             # A single spectrum is no stack: nothing gained over stage 4.
             if len(sel) < 2:
                 continue
@@ -1478,19 +1813,34 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
             # A separate stack per pol; stage-4 rules then join them in one mask.
             for p in sorted({r["plnum"] for r in sel}):
                 rp = [r for r in sel if r["plnum"] == p]
-                stacks[p] = topocentric_stack(ref["f_topo"], [r["f_topo"] for r in rp],
-                                              [r["y"] for r in rp])
+                stacks[p] = topocentric_stack(
+                    ref["f_topo"],
+                    [r["f_topo"] for r in rp],
+                    [r["y"] for r in rp],
+                )
             # Approximate LSRK axis of the stack (median frame ratio of the
             # group) -> protected windows and partner-line map, as in stage 4.
-            ratio = float(np.nanmedian([np.nanmedian(r["f_lsr"] / r["f_topo"]) for r in sel]))
+            ratio = float(
+                np.nanmedian(
+                    [np.nanmedian(r["f_lsr"] / r["f_topo"]) for r in sel]
+                )
+            )
             f_lsr = ref["f_topo"] * ratio
-            lines = [ln for w in cfg.windows.values() if ifnum in w["ifnums"]
-                     for ln in w["lines"]]
+            lines = [
+                ln
+                for w in cfg.windows.values()
+                if ifnum in w["ifnums"]
+                for ln in w["lines"]
+            ]
             rests = [cfg.restfreqs[ln] for ln in lines]
             # Protect every line of this IF in its own LSRK frame and range.
             protect = _line_protect_mask(cfg, f_lsr, ifnum)
-            ranges = [cfg.line_protect_kms(wn, ln) for wn, w in cfg.windows.items()
-                      if ifnum in w["ifnums"] for ln in w["lines"]]
+            ranges = [
+                cfg.line_protect_kms(wn, ln)
+                for wn, w in cfg.windows.items()
+                if ifnum in w["ifnums"]
+                for ln in w["lines"]
+            ]
             partner = partner_line_index(f_lsr, rests, ranges)
             # fsw throw from the raw index of the group's first session
             # ("s05" -> "{project}_05.raw.vegas"), all scans of this IF.
@@ -1499,17 +1849,30 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
             throw = None
             # Raw data are optional here; a failure only loses the fold ghosts.
             try:
-                sdf_path = sorted(cfg.sdfits_dir.glob(f"{cfg.project}_{sorted(g)[0][1:]}.raw.vegas"))
+                sdf_path = sorted(
+                    cfg.sdfits_dir.glob(
+                        f"{cfg.project}_{sorted(g)[0][1:]}.raw.vegas"
+                    )
+                )
                 # Raw session found: read its index for the SIG/REF CRVAL1 values.
                 if sdf_path:
                     index = GBTFITSLoad(sdf_path[0])._index
-                    scans = sorted(index[index["IFNUM"] == ifnum]["SCAN"].unique().tolist())
+                    scans = sorted(
+                        index[index["IFNUM"] == ifnum]["SCAN"]
+                        .unique()
+                        .tolist()
+                    )
                     throw = fs_throw_hz(index, scans, ifnum, sorted(stacks)[0])
             except Exception:
                 throw = None
-            masks, cand = session_carrier_mask(ref["f_topo"], stacks, protect,
-                                               throw_hz=throw, partner_idx=partner,
-                                               **stage4)
+            masks, cand = session_carrier_mask(
+                ref["f_topo"],
+                stacks,
+                protect,
+                throw_hz=throw,
+                partner_idx=partner,
+                **stage4,
+            )
             # One mask for both pols; each flagged channel becomes a carrier
             # restricted to this group's sessions, of half-width 0.6 channel:
             # its own channel on the reference grid, and the one or two
@@ -1524,16 +1887,22 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
                 carriers.append((float(fc), 0.6 * df, gset))
             # Keep non-empty candidate tables, tagged with the group and IF.
             if cand is not None and len(cand):
-                rows.append(cand.assign(group=",".join(sorted(g)), ifnum=ifnum,
-                                        n_spectra=len(sel), vshift_mean=float(
-                                            np.mean([r["vshift"] for r in sel]))))
+                rows.append(
+                    cand.assign(
+                        group=",".join(sorted(g)),
+                        ifnum=ifnum,
+                        n_spectra=len(sel),
+                        vshift_mean=float(np.mean([r["vshift"] for r in sel])),
+                    )
+                )
             # One line per stack: group span, spectra stacked, channels flagged.
             if verbose:
-                print(f"stage5 group {sorted(g)[0]}..{sorted(g)[-1]} ({len(g)} sess) if{ifnum}: "
-                      f"{len(sel)} spectra, {int(union.sum())} channels flagged")
+                print(
+                    f"stage5 group {sorted(g)[0]}..{sorted(g)[-1]} ({len(g)} sess) if{ifnum}: "
+                    f"{len(sel)} spectra, {int(union.sum())} channels flagged"
+                )
     table = pd.concat(rows) if rows else pd.DataFrame()
     return tuple(carriers), table
-
 
 
 # ---------------------------------------------------------------------------
@@ -1546,13 +1915,17 @@ def _reduce_one(args):
     """Worker: reduce one session with the inherited ``_PARALLEL_CFG``."""
     path, overwrite, verbose = args
     try:
-        reduce_session(_PARALLEL_CFG, path, overwrite=overwrite, verbose=verbose)
+        reduce_session(
+            _PARALLEL_CFG, path, overwrite=overwrite, verbose=verbose
+        )
         return str(path), None
-    except Exception as e:                      # report, don't kill the pool
+    except Exception as e:  # report, don't kill the pool
         return str(path), f"{type(e).__name__}: {e}"
 
 
-def reduce_sessions(cfg, raw_dirs=None, workers=1, overwrite=False, verbose=True):
+def reduce_sessions(
+    cfg, raw_dirs=None, workers=1, overwrite=False, verbose=True
+):
     """``reduce_session`` for many sessions, ``workers`` at a time.
 
     ``raw_dirs`` defaults to ``cfg.raw_dirs``.  Sessions are independent, so

@@ -29,6 +29,7 @@ History: extracted from the AGBT19A_484 project's
 project-specific per-order overlay figure).  ``ORDERS`` is public because
 project drivers import it (restored 2026-11-24, review D-B4).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -79,10 +80,19 @@ def _w(v, y, win=W_WIN):
     return float(np.nansum(y[sel]) * np.median(np.diff(v[sel])))
 
 
-def baseline_study(cfg, positions=None, orders=ORDERS,
-                   lambdas=(0.0, 1e-3, 1e-2, 1e-1), verbose=True,
-                   inj_amp_k=INJ_AMP_K, inj_fwhm=INJ_FWHM, inj_v0=INJ_V0,
-                   w_win=W_WIN, line="OH1667", pol="II"):
+def baseline_study(
+    cfg,
+    positions=None,
+    orders=ORDERS,
+    lambdas=(0.0, 1e-3, 1e-2, 1e-1),
+    verbose=True,
+    inj_amp_k=INJ_AMP_K,
+    inj_fwhm=INJ_FWHM,
+    inj_v0=INJ_V0,
+    w_win=W_WIN,
+    line="OH1667",
+    pol="II",
+):
     """Injection-recovery / off-window-rms study across baseline orders
     and ridge strengths. Writes ``cfg.reduced_dir/baseline_order_study.csv``
     and returns the same DataFrame.
@@ -129,21 +139,37 @@ def baseline_study(cfg, positions=None, orders=ORDERS,
                 # injection; the difference of the two windowed areas is
                 # the part of the injected line that survived (the real
                 # sky signal and its baseline errors cancel to first order).
-                r0 = baseline.finalize(cfg, v, y, order=order, l2_lambda=lam,
-                                       protect_kms=protect)
-                r1 = baseline.finalize(cfg, v, y + gauss, order=order,
-                                       l2_lambda=lam, protect_kms=protect)
-                w_rec = (_w(r1["v"], r1["ysub"], win=w_win)
-                         - _w(r0["v"], r0["ysub"], win=w_win))
-                rows.append(dict(name=name, order=order, lam=lam,
-                                 recovery=w_rec / w_true,
-                                 rms_off_mK=1e3 * r0["rms_native"]))
+                r0 = baseline.finalize(
+                    cfg, v, y, order=order, l2_lambda=lam, protect_kms=protect
+                )
+                r1 = baseline.finalize(
+                    cfg,
+                    v,
+                    y + gauss,
+                    order=order,
+                    l2_lambda=lam,
+                    protect_kms=protect,
+                )
+                w_rec = _w(r1["v"], r1["ysub"], win=w_win) - _w(
+                    r0["v"], r0["ysub"], win=w_win
+                )
+                rows.append(
+                    dict(
+                        name=name,
+                        order=order,
+                        lam=lam,
+                        recovery=w_rec / w_true,
+                        rms_off_mK=1e3 * r0["rms_native"],
+                    )
+                )
         # Progress line per position.
         if verbose:
             print(f"  {name} done", flush=True)
     df = pd.DataFrame(rows)
     suffix = "" if line == "OH1667" else f"_{line}"
-    df.to_csv(cfg.reduced_dir / f"baseline_order_study{suffix}.csv", index=False)
+    df.to_csv(
+        cfg.reduced_dir / f"baseline_order_study{suffix}.csv", index=False
+    )
     return df
 
 
@@ -161,6 +187,7 @@ def plot_baseline_study(df, save_prefix=None):
     # Headless backend.  Note this switches the GLOBAL pyplot backend,
     # which also affects an interactive session that calls this.
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -173,20 +200,37 @@ def plot_baseline_study(df, save_prefix=None):
     for lam, g in df.groupby("lam"):
         gg = g.groupby("order")["recovery"].agg(["mean", "std"])
         lbl = "OLS ($\\lambda=0$)" if lam == 0 else f"$\\lambda={lam:g}$"
-        a1.errorbar(gg.index, 100 * gg["mean"], yerr=100 * gg["std"],
-                    fmt="o-", ms=4, capsize=2.5, color=colors[lam], label=lbl)
+        a1.errorbar(
+            gg.index,
+            100 * gg["mean"],
+            yerr=100 * gg["std"],
+            fmt="o-",
+            ms=4,
+            capsize=2.5,
+            color=colors[lam],
+            label=lbl,
+        )
         rr = g.groupby("order")["rms_off_mK"].mean()
         a2.plot(rr.index, rr.values, "o-", ms=4, color=colors[lam], label=lbl)
     # Reference line: 100% recovery (the W_WIN-limited ceiling is ~98%).
     a1.axhline(100, color="0.6", lw=0.7, ls="--")
-    a1.set(xlabel="polynomial order", ylabel="recovered flux (%)",
-           title="Broad-signal recovery\n(5 mK, 60 km/s FWHM injected at $-70$ km/s)")
+    a1.set(
+        xlabel="polynomial order",
+        ylabel="recovered flux (%)",
+        title="Broad-signal recovery\n(5 mK, 60 km/s FWHM injected at $-70$ km/s)",
+    )
     a1.legend(fontsize=8)
-    a2.set(xlabel="polynomial order", ylabel="off-window rms (mK, native)",
-           title="Baseline flatness outside science window")
+    a2.set(
+        xlabel="polynomial order",
+        ylabel="off-window rms (mK, native)",
+        title="Baseline flatness outside science window",
+    )
     fig.tight_layout()
     # Optional PNG; the figure is returned either way.
     if save_prefix is not None:
-        fig.savefig(f"{save_prefix}/baseline_order_study.png", dpi=150,
-                    bbox_inches="tight")
+        fig.savefig(
+            f"{save_prefix}/baseline_order_study.png",
+            dpi=150,
+            bbox_inches="tight",
+        )
     return fig

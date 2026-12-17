@@ -583,14 +583,14 @@ def test_staged_partial_cache_rereduces_both_pols(tmp_path, monkeypatch):
     cfg.cache_dir.mkdir(parents=True)
     cache_path(cfg, "s05", "oh_a", 0, 0).touch()
     seen = []
-    monkeypatch.setattr(
-        calibrate,
-        "_reduce_staged",
-        lambda cfg, sdf, session, src, name, scans, ifnum, plnums, *a, **k: seen.append(
-            plnums
-        )
-        or ({}, None),
-    )
+
+    def fake_reduce_staged(
+        cfg, sdf, session, src, name, scans, ifnum, plnums, *a, **k
+    ):
+        seen.append(plnums)
+        return {}, None
+
+    monkeypatch.setattr(calibrate, "_reduce_staged", fake_reduce_staged)
     # Action.
     calibrate.reduce_session(cfg, path, verbose=False)
     # Assert: the group's mask must cover pl0 and pl1.

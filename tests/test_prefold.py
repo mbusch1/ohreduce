@@ -24,9 +24,10 @@ def carrier(x, F, A):
 def make(F, A=50.0, sigma=1.0, seed=0, extra=()):
     rng = np.random.default_rng(seed)
     f = axis()
-    c = lambda x: carrier(x, F, A) + sum(
-        carrier(x, Fe, Ae) for Fe, Ae in extra
-    )
+
+    def c(x):
+        return carrier(x, F, A) + sum(carrier(x, Fe, Ae) for Fe, Ae in extra)
+
     j = np.arange(NCH)
     base_s = 3.0 + 2e-4 * j  # the halves carry different baselines
     base_r = -3.0 - 1e-4 * j

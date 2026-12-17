@@ -56,9 +56,9 @@ def rrl_lines(cfg, element="C", greek="a"):
     """
     pat = re.compile(rf"^{re.escape(element)}(\d+){re.escape(greek)}$")
     found = {
-        l for w in cfg.windows.values() for l in w["lines"] if pat.match(l)
+        ln for w in cfg.windows.values() for ln in w["lines"] if pat.match(ln)
     }
-    return sorted(found, key=lambda l: int(pat.match(l).group(1)))
+    return sorted(found, key=lambda ln: int(pat.match(ln).group(1)))
 
 
 def _n_of(line):
@@ -129,7 +129,7 @@ def stack_rrl(
     plus a STACK row).
     """
     lines = rrl_lines(cfg, element, greek) if lines is None else list(lines)
-    lines = [l for l in lines if l not in set(exclude)]
+    lines = [ln for ln in lines if ln not in set(exclude)]
     if not lines:
         raise ValueError("no lines to stack")
     lo, hi = cfg.analysis_kms if v_range is None else v_range
@@ -277,9 +277,10 @@ def jackknife_n(
         save=False,
         greek=greek,
     )
-    alone = {l: stack_rrl(cfg, name, lines=[l], **kw) for l in lines}
+    alone = {ln: stack_rrl(cfg, name, lines=[ln], **kw) for ln in lines}
     rows = {
-        l: dict(line=l, n=_n_of(l), flag=False, removed_in=0) for l in lines
+        ln: dict(line=ln, n=_n_of(ln), flag=False, removed_in=0)
+        for ln in lines
     }
     active = list(lines)
     npass = 0
@@ -287,18 +288,20 @@ def jackknife_n(
     while True:
         npass += 1
         z = {}
-        for l in active:
-            a = alone[l]
+        for ln in active:
+            a = alone[ln]
             Wl, el = line_integral(a["v"], a["y"], w_kms, a["protect"])
-            r = stack_rrl(cfg, name, lines=[x for x in active if x != l], **kw)
-            Wr, er = line_integral(r["v"], r["y"], w_kms, r["protect"])
-            z[l] = (Wl - Wr) / np.hypot(el, er)
-            rows[l].update(
-                W_line=Wl, err_line=el, W_rest=Wr, err_rest=er, z=z[l]
+            r = stack_rrl(
+                cfg, name, lines=[x for x in active if x != ln], **kw
             )
-            rows[l].setdefault("z_first", z[l])
+            Wr, er = line_integral(r["v"], r["y"], w_kms, r["protect"])
+            z[ln] = (Wl - Wr) / np.hypot(el, er)
+            rows[ln].update(
+                W_line=Wl, err_line=el, W_rest=Wr, err_rest=er, z=z[ln]
+            )
+            rows[ln].setdefault("z_first", z[ln])
         worst = max(
-            active, key=lambda l: abs(z[l]) if np.isfinite(z[l]) else -1
+            active, key=lambda ln: abs(z[ln]) if np.isfinite(z[ln]) else -1
         )
         # Stop when everything passes or too few lines would remain.
         if not (abs(z[worst]) > nsigma) or len(active) <= 3:
@@ -317,7 +320,7 @@ def jackknife_n(
         "flag",
         "removed_in",
     ]
-    tab = pd.DataFrame([rows[l] for l in lines])[cols]
+    tab = pd.DataFrame([rows[ln] for ln in lines])[cols]
     # Optional CSV next to the stack products.
     if save:
         out = cfg.reduced_dir / "rrl_stack"

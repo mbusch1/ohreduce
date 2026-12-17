@@ -29,6 +29,7 @@ from astropy.coordinates import SpectralCoord
 from ohreduce.baseline import stage2_channel_mask
 from ohreduce.staged_flagging import (
     C_KMS,
+    catalogue_stack_test,
     partner_line_index,
     scan_channel_flags,
     session_carrier_mask,
@@ -291,8 +292,6 @@ def test_b5_config_validates_combined_mask_fill(tmp_path):
 # Stage 6b: a catalogued carrier left unmasked because no single session can
 # re-detect it is still there; stacked over every session it shows (Eos: 101
 # of 1762 catalogue frequencies at |Stouffer z| > 4, none at null channels).
-
-from ohreduce.staged_flagging import catalogue_stack_test
 
 
 def _session_records(nsess=40, nchan=2000, sigma=0.01, seed=21):

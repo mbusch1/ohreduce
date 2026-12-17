@@ -64,7 +64,7 @@ def test_running_kurtosis_matches_direct_and_is_sign_symmetric():
     assert np.all(k[:20] == 0) and np.all(k[-20:] == 0)
 
 
-def test_kurtosis_replaces_positive_and_negative_birdies_and_respects_protect():
+def test_kurtosis_replaces_positive_and_negative_birdies_respects_protect():
     rng = np.random.default_rng(3)
     c = 100 + rng.standard_normal(4000)
     c[1000:1002] += 30  # birdie

@@ -218,7 +218,10 @@ def plot_baseline_study(df, save_prefix=None):
     a1.set(
         xlabel="polynomial order",
         ylabel="recovered flux (%)",
-        title="Broad-signal recovery\n(5 mK, 60 km/s FWHM injected at $-70$ km/s)",
+        title=(
+            "Broad-signal recovery\n"
+            "(5 mK, 60 km/s FWHM injected at $-70$ km/s)"
+        ),
     )
     a1.legend(fontsize=8)
     a2.set(

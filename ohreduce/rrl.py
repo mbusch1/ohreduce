@@ -2,7 +2,7 @@
 
 Hydrogen-like Rydberg formula with the reduced-mass correction::
 
-    nu(n, dn) = R_X * (1/n**2 - 1/(n + dn)**2),    R_X = R_inf / (1 + m_e / M_X)
+    nu(n, dn) = R_X * (1/n**2 - 1/(n + dn)**2),   R_X = R_inf / (1 + m_e / M_X)
 
 ``R_inf`` is the Rydberg frequency (R_inf * c) and ``M_X`` the mass of the ion
 core the Rydberg electron orbits: the atomic mass minus one electron (for H
@@ -19,7 +19,8 @@ any n.
 Usage::
 
     from ohreduce import rrl
-    restfreqs = {**OH_RESTFREQS, **rrl.rrl_restfreqs([156, 157, 158, 161, 164])}
+    restfreqs = {**OH_RESTFREQS,
+                 **rrl.rrl_restfreqs([156, 157, 158, 161, 164])}
     rrl.velocity_offset_kms("H", ref="C")     # +149.5
 """
 

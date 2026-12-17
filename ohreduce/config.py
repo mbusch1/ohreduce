@@ -10,15 +10,15 @@ Usage::
     from ohreduce import ProjectConfig
 
     cfg = ProjectConfig(
-        project="AGBT19A_484",                     # raw dirs: {project}_NN.raw.vegas
+        project="AGBT19A_484",              # raw dirs: {project}_NN.raw.vegas
         sdfits_dir=Path("~/AGBT19A_484_outergalaxy/sdfits").expanduser(),
         reduced_dir=Path("~/AGBT19A_484_outergalaxy/Reduced").expanduser(),
         windows={"IF12_OH": {"ifnums": [1, 2], "lines": ["OH1665", "OH1667"]},
                  "IF3_1720": {"ifnums": [3], "lines": ["OH1720"]}},
         restfreqs={"OH1665": 1.66540184e9, "OH1667": 1.66735903e9,
                    "OH1720": 1.72052990e9},
-        protect_kms=(-130.0, 25.0),                # science window: never fitted
-        analysis_kms=(-260.0, 160.0),              # span of the products
+        protect_kms=(-130.0, 25.0),         # science window: never fitted
+        analysis_kms=(-260.0, 160.0),       # span of the products
         pol_name={0: "YY", 1: "XX"},
         object_to_name=lambda obj: str(obj).strip(),
         positions=["108+1", "108+2"],
@@ -28,8 +28,9 @@ Usage::
 
     # Variants without touching the original (the instance is frozen):
     import dataclasses
-    cfg_staged = dataclasses.replace(cfg, staged_flagging=True,
-                                     reduced_dir=cfg.reduced_dir.with_name("Reduced_staged"))
+    cfg_staged = dataclasses.replace(
+        cfg, staged_flagging=True,
+        reduced_dir=cfg.reduced_dir.with_name("Reduced_staged"))
 
 The class docstring lists every field, required and optional.
 """

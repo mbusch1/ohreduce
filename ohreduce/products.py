@@ -5,14 +5,14 @@ Usage::
     from ohreduce import combine, products
 
     res = combine.combine_position(cfg, "108+1", "IF12_OH")
-    products.save_prebaseline(cfg, res)            # prebaseline/*.fits, *.csv
-    products.postbaseline_all(cfg)                 # stage 3: every prebaseline CSV
+    products.save_prebaseline(cfg, res)        # prebaseline/*.fits, *.csv
+    products.postbaseline_all(cfg)             # stage 3: every prebaseline CSV
 
     v, t = products.read_post(cfg, "108+1", "OH1667")          # II, 1 km/s, K
     v, t = products.read_post(cfg, "108+1", "OH1667", pol="XX", kms1=False)
 
     import pandas as pd
-    qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")      # rms per product
+    qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")    # rms per product
 
 Products (all under ``cfg.reduced_dir``):
 
@@ -79,7 +79,7 @@ def save_prebaseline(cfg, result, protect_kms=None):
     outdir = cfg.pre_dir
     outdir.mkdir(parents=True, exist_ok=True)
     win_cfg = cfg.windows[result["window"]]
-    line_restfreqs = [cfg.restfreqs[l] for l in win_cfg["lines"]]
+    line_restfreqs = [cfg.restfreqs[ln] for ln in win_cfg["lines"]]
     name = result["name"]
 
     # stage2_channel_mask reads protect_kms off cfg; when the caller wants a
@@ -95,7 +95,8 @@ def save_prebaseline(cfg, result, protect_kms=None):
     line_protect = None
     if protect_kms is None and "protect_kms" in win_cfg:
         line_protect = [
-            cfg.line_protect_kms(result["window"], l) for l in win_cfg["lines"]
+            cfg.line_protect_kms(result["window"], ln)
+            for ln in win_cfg["lines"]
         ]
     # Fold ghosts protected too (window "protect_ghosts"): every line's
     # range at -+throw, each on its own line's axis.
@@ -175,14 +176,14 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
     post_dir = cfg.post_dir
     post_dir.mkdir(parents=True, exist_ok=True)
     # Every line of every window, then every prebaseline CSV for it.
-    lines = sorted({l for w in cfg.windows.values() for l in w["lines"]})
+    lines = sorted({ln for w in cfg.windows.values() for ln in w["lines"]})
     # Protected range(s) and window per line, from the first window that
     # lists it.
     protect_of, window_of = {}, {}
     for wname, w in cfg.windows.items():
-        for l in w["lines"]:
-            protect_of.setdefault(l, cfg.protect_ranges(wname, l))
-            window_of.setdefault(l, wname)
+        for ln in w["lines"]:
+            protect_of.setdefault(ln, cfg.protect_ranges(wname, ln))
+            window_of.setdefault(ln, wname)
     csvs = sorted(c for line in lines for c in pre_dir.glob(f"*_{line}_*.csv"))
     qa = []
     # Baseline each prebaseline CSV independently into one post CSV.

@@ -9,8 +9,9 @@ Usage::
         l, b = name.split("+")
         return float(l), float(b)
 
-    t = columns.channel_table(cfg, "108+1", name_to_galactic,
-                              haslam_path="haslam408_dsds_Remazeilles2014_ns2048.fits")
+    t = columns.channel_table(
+        cfg, "108+1", name_to_galactic,
+        haslam_path="haslam408_dsds_Remazeilles2014_ns2048.fits")
     t[["v_kms", "R_kpc", "d_kpc", "dNH2_cm2"]]       # one row per channel
     summary = columns.surface_density_summary(
         cfg, name_to_galactic, hi_loader=load_hi,    # optional HI / CO loaders
@@ -91,7 +92,7 @@ SIG_PER_NH2 = 1.601e-20  # 2 m_H
 SIG_PER_NHI = 0.8005e-20  # 1 m_H
 
 
-def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):
+def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):  # noqa: E741
     """Continuum at the OH frequency from Haslam 408 MHz (Eos continuum.py).
 
     ``haslam_path`` is the path to the Haslam 408 MHz HEALPix FITS map;

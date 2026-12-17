@@ -17,29 +17,26 @@ Usage::
 
 Four stages, each at the level where its target is visible:
 
-  1. per integration  -- whole dumps that are outliers (``calibrate.detect_bad_dumps``,
-                         unchanged): bursty broadband RFI.
-  2. per channel, on the waterfall -- :func:`waterfall_channel_mask`: single
-                         (dump, channel) cells far off their channel's own time
-                         behaviour, and channels whose temporal scatter is
-                         anomalous.  Catches intermittent narrowband RFI.  A
-                         STEADY carrier is invisible here (~1 sigma per dump) and
-                         a steady astronomical line is removed with each
-                         channel's time median, so neither is touched.
-  3. average          -- :func:`masked_weighted_average`, radiometer-weighted,
-                         honouring the stage-1/2 masks cell by cell (dysh flag
-                         rules do not survive the frequency-switch fold reliably).
+  1. per integration -- whole dumps that are outliers
+     (``calibrate.detect_bad_dumps``, unchanged): bursty broadband RFI.
+  2. per channel, on the waterfall -- :func:`waterfall_channel_mask`:
+     single (dump, channel) cells far off their channel's own time
+     behaviour, and channels whose temporal scatter is anomalous.  Catches
+     intermittent narrowband RFI.  A STEADY carrier is invisible here
+     (~1 sigma per dump) and a steady astronomical line is removed with
+     each channel's time median, so neither is touched.
+  3. average -- :func:`masked_weighted_average`, radiometer-weighted,
+     honouring the stage-1/2 masks cell by cell (dysh flag rules do not
+     survive the frequency-switch fold reliably).
   4. per channel, on the session average -- :func:`session_carrier_mask`:
-     narrow
-                         channels far above a high-passed baseline.  This is where
-                         a steady carrier finally stands out, and it must happen
-                         while the axis is still topocentric: after LSR conversion
-                         and cross-session averaging a carrier is smeared across
-                         channels and diluted.  Inside the protected science
-                         window a feature is flagged only if it is POLARIZATION-
-                         ASYMMETRIC (thermal OH is unpolarized in XX/YY); a
-                         symmetric in-window feature is kept as possible sky and
-                         recorded as a candidate.
+     narrow channels far above a high-passed baseline.  This is where a
+     steady carrier finally stands out, and it must happen while the axis
+     is still topocentric: after LSR conversion and cross-session averaging
+     a carrier is smeared across channels and diluted.  Inside the
+     protected science window a feature is flagged only if it is
+     POLARIZATION-ASYMMETRIC (thermal OH is unpolarized in XX/YY); a
+     symmetric in-window feature is kept as possible sky and recorded as a
+     candidate.
 
 Candidates from every session feed :func:`recurring_topocentric_carriers`,
 which promotes a symmetric in-window feature to a carrier only if it recurs at
@@ -50,12 +47,12 @@ carrier from a real line that happens to be equally bright in both pols.
 As actually wired in ``calibrate._reduce_staged`` (2026-10 review note; the
 list above is the original four-stage design):
 
-  1   calibrate.detect_bad_dumps                  whole dumps, per scan/pol
-  2   waterfall_channel_mask                      cells/channels, per scan/pol
-  2b  scan_channel_flags                          in-window spikes, per scan avg
-  2c  scan_delay_ratio + bad_scans_by_delay       drop wandering scans (opt-in)
-  2m  waterfall_moment_flags                      sparse bursts (opt-in)
-  6   carrier_waterfall_flags                     re-test global catalogue
+  1   calibrate.detect_bad_dumps               whole dumps, per scan/pol
+  2   waterfall_channel_mask                   cells/channels, per scan/pol
+  2b  scan_channel_flags                       in-window spikes, per scan avg
+  2c  scan_delay_ratio + bad_scans_by_delay    drop wandering scans (opt-in)
+  2m  waterfall_moment_flags                   sparse bursts (opt-in)
+  6   carrier_waterfall_flags                  re-test global catalogue
   3   dysh ScanBlock.timeaverage (NOT masked_weighted_average, which has no
       caller in the package)
   4   session_carrier_mask                        in two-line IFs the in-window
@@ -815,15 +812,15 @@ def scan_delay_ratio(
     """Window-scale delay power of a scan average, relative to its own white
     floor.
 
-    For each line in the IF, an order-``order`` polynomial is fitted over the
-    two WINGS (``core_kms`` <= |v| <= ``halfwin_kms`` about LSR 0) and each wing
-    is transformed separately (Blackman-Harris), so a line in the core can
-    never enter the metric -- an MBM 40-strength OH line only ~3 channels wide
-    otherwise pushes power to low delay and flags every one of its scans.  No
-    gap is interpolated.  The ratio is <P> over ``band_us`` (the integration-
-    window scale) divided by <P> above ``floor_min_us`` (channel noise),
-    each power first averaged over the two wings; the maximum over lines is
-    returned.
+    For each line in the IF, an order-``order`` polynomial is fitted over
+    the two WINGS (``core_kms`` <= |v| <= ``halfwin_kms`` about LSR 0) and
+    each wing is transformed separately (Blackman-Harris), so a line in the
+    core can never enter the metric -- an MBM 40-strength OH line only ~3
+    channels wide otherwise pushes power to low delay and flags every one of
+    its scans.  No gap is interpolated.  The ratio is <P> over ``band_us``
+    (the integration-window scale) divided by <P> above ``floor_min_us``
+    (channel noise), each power first averaged over the two wings; the
+    maximum over lines is returned.
 
     On AGBT26A_482 (1054 scans) the full-segment version had median 1.39,
     95th percentile 3.1 and 99th 81: a tail of scans whose baseline wanders on

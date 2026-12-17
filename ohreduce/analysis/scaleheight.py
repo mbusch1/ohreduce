@@ -6,10 +6,10 @@ Usage::
 
     res = scaleheight.run(cfg, load_hi, name_to_galactic,
                           positions=["108+1", "108+2", "108+4", "108+5"])
-    per = res["Perseus arm"]             # one dict per velocity window
-    per["z"], per["W"], per["eW"]        # height (pc), W(OH) and error (K km/s)
-    if per["monotonic"]:                 # h, eh exist only when W(z) falls with z
-        print(per["h"], per["eh"])       # scale height (pc)
+    per = res["Perseus arm"]          # one dict per velocity window
+    per["z"], per["W"], per["eW"]     # height (pc), W(OH) and error (K km/s)
+    if per["monotonic"]:              # h, eh exist only when W(z) falls with z
+        print(per["h"], per["eh"])    # scale height (pc)
 
 Extracted from the AGBT19A_484 project's ``reduction/scaleheight.py``;
 arithmetic unchanged, matplotlib figure code dropped (plotting stays
@@ -54,7 +54,7 @@ WINDOWS = {
 }
 
 
-def window_distance(cfg, vlo, vhi, l=108.0, b=3.0):
+def window_distance(cfg, vlo, vhi, l=108.0, b=3.0):  # noqa: E741
     """Kinematic distance (kpc) and R_gal (kpc) of a window's mid-velocity.
 
     Uses the flat curve at the window centre 0.5 (vlo + vhi) km/s toward
@@ -116,7 +116,10 @@ def fit_h(z_pc, W, eW):
     W0 = max(W), h = 300 pc.  Returns (h_pc, sigma_h_pc, W0).  Raises if
     fewer than two points are given or an eW is zero.
     """
-    f = lambda z, W0, h: W0 * np.exp(-z / h)
+
+    def f(z, W0, h):
+        return W0 * np.exp(-z / h)
+
     p, cov = curve_fit(
         f,
         z_pc,

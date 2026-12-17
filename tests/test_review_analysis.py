@@ -93,12 +93,12 @@ def test_dist_of_rgal_divides_by_cos_b():
 def test_v_rgal_d_chain_consistent_with_cosine_rule():
     """v -> R -> d reproduces R through R^2 = R0^2 + d^2 - 2 R0 d cos l."""
     # Setup: an outer-Galaxy cloud toward (130, 0).
-    l = 130.0
-    R = K.rgal_of_v(np.array([-60.0]), l, 0.0)[0]
+    glon = 130.0
+    R = K.rgal_of_v(np.array([-60.0]), glon, 0.0)[0]
     # Action: its distance.
-    d = K.dist_of_rgal(np.array([R]), l, 0.0)[0]
+    d = K.dist_of_rgal(np.array([R]), glon, 0.0)[0]
     # Assert: the cosine rule closes.
-    R_back = np.sqrt(R0**2 + d**2 - 2 * R0 * d * np.cos(np.radians(l)))
+    R_back = np.sqrt(R0**2 + d**2 - 2 * R0 * d * np.cos(np.radians(glon)))
     assert R_back == pytest.approx(R, rel=1e-12)
 
 
@@ -511,9 +511,9 @@ def test_dist_of_rgal_zero_velocity_is_local_gas():
     """v = 0 at 90 < l < 270 is R = R0, d = 0: zero, not NaN or negative."""
     # Dense grid: at about a third of these longitudes the far root rounds
     # to ~ -1e-12 kpc, which must not become NaN.
-    l = np.linspace(90.5, 269.5, 2001)
-    R = np.array([K.rgal_of_v(np.array([0.0]), li, 3.0)[0] for li in l])
-    d = K.dist_of_rgal(R, l, 3.0)
+    glon = np.linspace(90.5, 269.5, 2001)
+    R = np.array([K.rgal_of_v(np.array([0.0]), li, 3.0)[0] for li in glon])
+    d = K.dist_of_rgal(R, glon, 3.0)
     assert np.all(np.isfinite(d)) and np.allclose(d, 0.0, atol=1e-9)
 
 

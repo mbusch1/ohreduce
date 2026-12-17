@@ -8,9 +8,12 @@ kHz); a cluster is a carrier when it was flagged in >= 2 sessions or in an
 epoch stack (the pipeline's own stage-6 criterion).
 """
 
-import glob, re
+import glob
+import re
 from pathlib import Path
-import numpy as np, pandas as pd
+
+import numpy as np
+import pandas as pd
 
 HOME = Path.home()
 OUT = Path(__file__).resolve().parent

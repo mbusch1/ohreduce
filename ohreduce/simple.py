@@ -4,8 +4,8 @@ Usage
 -----
     import dataclasses
     from ohreduce import calibrate
-    cfg = dataclasses.replace(cfg, simple_flagging={})        # defaults below
-    calibrate.reduce_session(cfg, raw_dir)                    # stage 1, simple mode
+    cfg = dataclasses.replace(cfg, simple_flagging={})   # defaults below
+    calibrate.reduce_session(cfg, raw_dir)               # stage 1, simple mode
     # stages 2 and 3 exactly as in the full recipe; then, per position/window:
     from ohreduce import simple
     simple.write_source_pickle(cfg, "M31-5", "IF1_OH")       # sessions + total

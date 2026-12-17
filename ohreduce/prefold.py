@@ -14,8 +14,8 @@ What
 ----
 The two halves (dysh ``getfs(fold=False)``, ``use_sig=True`` / ``False``; both
 on the signal-phase axis f) are
-    a(f) = ys(f)       = (S(f) - R(f+D)) / R(f+D) * Tsys    sees sky f and f + D
-    b(f) = yr(f - D)   = (R(f) - S(f-D)) / S(f-D) * Tsys    sees sky f and f - D
+    a(f) = ys(f)     = (S(f) - R(f+D)) / R(f+D) * Tsys   sees sky f and f + D
+    b(f) = yr(f - D) = (R(f) - S(f-D)) / S(f-D) * Tsys   sees sky f and f - D
 and the fold is mean(a, b).  So a ghost at c whose carrier sits at c + D is in
 ``a`` only (``b`` is clean), and one whose carrier sits at c - D is in ``b``
 only.  :func:`recover_ghost_channels` finds union-masked channels that are

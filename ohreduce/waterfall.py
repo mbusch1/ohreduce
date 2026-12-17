@@ -7,8 +7,10 @@ same call shows the effect of an opt-in stage)::
     cap = waterfall.capture_session(cfg, "s16", "M31-16", ifnum=1)
     waterfall.plot_stages(cap, pol=0, frange_mhz=(1665.0, 1669.5))
     # compare option sets on the same data
-    caps = {"default": cap,
-            "sumthreshold": waterfall.capture_session(cfg2, "s16", "M31-16", 1)}
+    caps = {
+        "default": cap,
+        "sumthreshold": waterfall.capture_session(cfg2, "s16", "M31-16", 1),
+    }
     waterfall.plot_options(caps, pol=0, frange_mhz=(1665.0, 1669.5))
 
 ``capture_session`` re-runs ``calibrate._reduce_staged`` for one (session,

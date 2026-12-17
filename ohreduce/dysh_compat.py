@@ -5,8 +5,9 @@ Usage::
 
     from ohreduce.dysh_compat import frame_aware_average
 
+    # nan_policy="any": a channel masked in any input becomes NaN
     avg = frame_aware_average([spec_a, spec_b], weights="tsys",
-                              nan_policy="skip")   # "any": masked anywhere -> NaN
+                              nan_policy="skip")
 
 dysh 1.0.1: Spectrum.average() rebuilds the output spectral axis from the
 (topocentric) SDFITS meta, silently discarding set_frame() conversions while

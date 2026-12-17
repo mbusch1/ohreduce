@@ -426,7 +426,10 @@ def _sources_scans(sdf, source_filter=None):
     """
     # No predicate given: keep the AGBT19A_484 OH_* science objects.
     if source_filter is None:
-        source_filter = lambda s: s.startswith("OH_")
+
+        def source_filter(s):
+            return s.startswith("OH_")
+
     # One entry per index row (every integration/IF/pol/phase); the OBJECT
     # strings are space-padded in SDFITS, hence the strip.
     obj = np.array([str(o).strip() for o in np.asarray(sdf["OBJECT"])])

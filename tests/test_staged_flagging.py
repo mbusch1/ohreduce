@@ -2,7 +2,8 @@
 
 Covers every stage of the staged RFI flagger:
 
-  * stage 2   waterfall_channel_mask -- intermittent cells / flickering channels
+  * stage 2   waterfall_channel_mask -- intermittent cells / flickering
+              channels
   * stage 3   masked_weighted_average -- cell masks and per-dump weights
   * stage 4   session_carrier_mask -- in/out of window, pol asymmetry, fold
               images and fold-ghost wiggles, partner-line veto, two-channel
@@ -24,10 +25,20 @@ import numpy as np
 import pandas as pd
 
 from ohreduce.staged_flagging import (
+    bad_scans_by_delay,
+    carrier_waterfall_flags,
+    _cluster_fill,
+    epoch_groups,
+    global_carrier_catalogue,
     masked_weighted_average,
+    partner_line_index,
     recurring_topocentric_carriers,
+    scan_channel_flags,
+    scan_delay_ratio,
     session_carrier_mask,
+    topocentric_stack,
     waterfall_channel_mask,
+    waterfall_moment_flags,
 )
 
 # Module-level generator: tests that use it depend on execution order, so
@@ -287,7 +298,7 @@ def test_stage4_treats_an_already_masked_parent_as_a_parent():
     assert not masks[0][2470:2530].any() and not masks[1][2470:2530].any()
 
 
-def test_stage4_still_propagates_a_carrier_with_a_weaker_neighbour_one_throw_away():
+def test_stage4_propagates_carrier_with_weaker_neighbour_one_throw_away():
     """The ghost test must not suppress real carriers that merely have
     neighbours.
 
@@ -396,7 +407,6 @@ def test_stage4_catches_a_moderate_one_pol_carrier_in_window():
 # partner-line veto
 # -------------------------------------------------------------
 
-from ohreduce.staged_flagging import partner_line_index, scan_channel_flags
 
 # OH main-line rest frequencies [Hz].
 R65, R67 = 1665.402e6, 1667.359e6
@@ -483,8 +493,6 @@ def test_scan_level_flags_an_in_window_spike_but_not_a_confirmed_bright_line():
 
 # stage 5 --------------------------------------------------------------------
 
-from ohreduce.staged_flagging import epoch_groups, topocentric_stack
-
 
 def test_epoch_groups_split_on_frame_shift():
     """Sessions split into epochs by frame shift; every session lands in one
@@ -567,8 +575,6 @@ def test_topocentric_stack_does_not_inflate_channels_with_partial_coverage():
 # scan quality
 # -----------------------------------------------------------------
 
-from ohreduce.staged_flagging import bad_scans_by_delay, scan_delay_ratio
-
 
 def test_delay_ratio_is_near_the_floor_for_noise_and_large_for_wander():
     """White noise gives a ratio ~1; an 8 km/s baseline ripple gives > 3.
@@ -614,8 +620,6 @@ def test_bad_scans_by_delay_uses_an_absolute_threshold():
 
 # two-channel matched filter, cluster fill, global catalogue
 # ----------------------
-
-from ohreduce.staged_flagging import _cluster_fill, global_carrier_catalogue
 
 
 def test_stage4_catches_a_carrier_split_between_two_channels():
@@ -741,8 +745,6 @@ def test_highpass_does_not_create_plateaus_beside_a_masked_run():
 # stage 6 -- targeted waterfall re-test of catalogued carriers
 # ------------------
 
-from ohreduce.staged_flagging import carrier_waterfall_flags
-
 
 def _wf6(ndump=120, nchan=2048, sigma=0.05, seed=11):
     """Seeded [ndump, nchan] waterfall (cosine bandpass ~10 K + noise) and
@@ -752,7 +754,7 @@ def _wf6(ndump=120, nchan=2048, sigma=0.05, seed=11):
     return bandpass[None, :] + rng.normal(0, sigma, (ndump, nchan)), sigma
 
 
-def test_waterfall_retest_excises_a_bursty_carrier_without_masking_the_channel():
+def test_waterfall_retest_excises_bursty_carrier_without_masking_channel():
     """Bursty carrier: its 3 burst dumps are excised and the channel is
     kept."""
     wf, s = _wf6()
@@ -798,8 +800,6 @@ def test_waterfall_retest_pools_scans_and_pols_for_the_steady_decision():
 
 # optional diagnostic: higher moments over time
 # --------------------------------
-
-from ohreduce.staged_flagging import waterfall_moment_flags
 
 
 def test_moments_flag_sparse_bursts_that_stage2_misses():

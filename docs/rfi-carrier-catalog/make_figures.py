@@ -3,11 +3,14 @@ range, one row per project; carriers as stems (height = fraction of that
 project's sessions in which they were flagged), known emitter bands shaded."""
 
 from pathlib import Path
-import numpy as np, pandas as pd, matplotlib
+
+import matplotlib
+import numpy as np
+import pandas as pd
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from crossmatch import KNOWN, RA_BANDS, COVERAGE, THROW_MHZ
+import matplotlib.pyplot as plt  # noqa: E402  (after the backend is set)
+from crossmatch import COVERAGE, KNOWN, RA_BANDS, THROW_MHZ  # noqa: E402
 
 OUT = Path(__file__).resolve().parent
 COL = {

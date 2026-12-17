@@ -6,9 +6,9 @@ Usage::
     import numpy as np
     from ohreduce.analysis import kinematics as K
 
-    v = np.array([-80.0, -40.0, 0.0])                  # LSR km/s
-    R = K.rgal_of_v(v, 108.0, 1.0)                     # kpc (NaN if unreachable)
-    d = K.dist_of_rgal(R, 108.0, 1.0)                  # kpc (NaN if unreachable)
+    v = np.array([-80.0, -40.0, 0.0])                # LSR km/s
+    R = K.rgal_of_v(v, 108.0, 1.0)                   # kpc (NaN if unreachable)
+    d = K.dist_of_rgal(R, 108.0, 1.0)                # kpc (NaN if unreachable)
     v_back = K.v_of_rgal(R, 108.0, 1.0)
     K.kappa_of_r(12.0), K.oort_a(12.0)                 # km/s/kpc, flat curve
 

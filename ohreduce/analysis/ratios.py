@@ -5,8 +5,9 @@ Usage::
 
     from ohreduce.analysis import ratios
 
-    peaks = ratios.peak_ratios(cfg)                         # writes line_ratios.csv
-    radial = ratios.ratio_vs_rgal(cfg, name_to_galactic)    # writes ratio_vs_Rgal.csv
+    peaks = ratios.peak_ratios(cfg)        # writes line_ratios.csv
+    # writes ratio_vs_Rgal.csv
+    radial = ratios.ratio_vs_rgal(cfg, name_to_galactic)
     # both write into cfg.reduced_dir; LTE: 1665/1667 = 5/9, 1720/1667 = 1/9
 
 Extracted from the AGBT19A_484 project's ``reduction/line_ratios.py``.  The

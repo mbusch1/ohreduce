@@ -16,7 +16,9 @@ estimated by repeating each test at shifted offsets.
 """
 
 from pathlib import Path
-import numpy as np, pandas as pd
+
+import numpy as np
+import pandas as pd
 
 OUT = Path(__file__).resolve().parent
 THROW_MHZ, GHOST_TOL, XPROJ_TOL, ROUND_TOL = 4.0, 1.5e-3, 2.0e-3, 0.5e-3  # MHz

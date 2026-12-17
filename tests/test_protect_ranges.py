@@ -225,7 +225,7 @@ def test_stage2_channel_mask_uses_per_line_ranges():
     v = np.linspace(400, -400, 4001)
     y = np.random.default_rng(4).normal(0, 0.01, v.size)
     cfg_ns = type("C", (), {"protect_kms": (-130.0, 25.0)})()
-    rests = [RF[l] for l in LINES]
+    rests = [RF[ln] for ln in LINES]
     _, _, prot_default = stage2_channel_mask(cfg_ns, _AxisSpec(v, y), rests)
     wide_h = [(-150.0, 40.0), (-130.0, 25.0), (-130.0, 25.0)]
     _, _, prot = stage2_channel_mask(

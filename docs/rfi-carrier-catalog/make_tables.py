@@ -1,7 +1,9 @@
 """LaTeX tables for the carrier catalogue report (written to tables/*.tex)."""
 
 from pathlib import Path
-import numpy as np, pandas as pd
+
+import numpy as np
+import pandas as pd
 
 OUT = Path(__file__).resolve().parent
 TAB = OUT / "tables"

@@ -1,4 +1,5 @@
-"""Tests for ohreduce.analysis.beam (target-beam spectra from ancillary cubes)."""
+"""Tests for ohreduce.analysis.beam (target-beam spectra from ancillary
+cubes)."""
 
 import numpy as np
 import pytest
@@ -24,7 +25,8 @@ def _cube(
     offset=(0.0, 0.0),
     radesys=None,
 ):
-    """Synthetic (v, y, x) cube on a GLON/GLAT (or RA/Dec) grid; data_fn(dx_arcmin, dy_arcmin) -> map."""
+    """Synthetic (v, y, x) cube on a GLON/GLAT (or RA/Dec) grid;
+    data_fn(dx_arcmin, dy_arcmin) -> map."""
     nv = 5
     h = fits.Header()
     if galactic:
@@ -82,7 +84,8 @@ def test_kernel_matches_gaussian_source(tmp_path):
         beam_arcmin=fw,
     )
     s = beam_spectrum(p, L0, B0, 7.6)
-    # source flux spread over the 7.6' beam (kernel FWHM sqrt(7.6^2-0.5^2), source FWHM 0.5 -> total 7.6)
+    # source flux spread over the 7.6' beam (kernel FWHM sqrt(7.6^2-0.5^2),
+    # source FWHM 0.5 -> total 7.6)
     assert s.T[0] == pytest.approx(10.0 * (fw / 7.6) ** 2, rel=0.03)
 
 
@@ -155,7 +158,8 @@ def test_pixel_spectrum_nearest(tmp_path):
 
 
 def test_fk5_equinox_header(tmp_path):
-    # APEX cubes carry RADESYS='FK5', EQUINOX=2000: frame attributes must not break the offsets
+    # APEX cubes carry RADESYS='FK5', EQUINOX=2000: frame attributes must not
+    # break the offsets
     p = _cube(
         tmp_path,
         lambda x, y: np.full_like(x, 2.0),

@@ -23,7 +23,8 @@ def gauss(v, amp, v0, fwhm):
 
 
 def test_removes_local_offset_and_slope():
-    """A residual offset+slope local to the line is removed to <10% of itself."""
+    """A residual offset+slope local to the line is removed to <10% of
+    itself."""
     # Setup: 20 mK offset with a slope, plus 2 mK noise.
     resid = 0.020 - 0.0004 * (V - 5.0)
     y = resid + RNG.normal(0, 0.002, V.size)

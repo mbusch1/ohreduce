@@ -15,7 +15,8 @@ from ohreduce.calibrate import fs_throw_hz, topocentric_rfi_mask
 
 
 def test_mask_covers_carrier_and_both_fold_ghosts():
-    """With a throw, the carrier AND its ghosts at +-throw are masked, nothing else.
+    """With a throw, the carrier AND its ghosts at +-throw are masked, nothing
+    else.
 
     A carrier present in both FS phases folds into negative copies one
     throw either side; all three +-halfwidth windows must be masked, and
@@ -32,7 +33,8 @@ def test_mask_covers_carrier_and_both_fold_ghosts():
 
 
 def test_mask_without_throw_masks_only_the_carrier():
-    """Without a throw (e.g. not frequency-switched) only the carrier is masked."""
+    """Without a throw (e.g. not frequency-switched) only the carrier is
+    masked."""
     # Same carrier, no throw: a single 13-channel window.
     f = 1.660e9 + np.arange(20000) * 1000.0
     m = topocentric_rfi_mask(f, ((1.667555e9, 6e3),))
@@ -46,7 +48,8 @@ def test_empty_rfi_list_masks_nothing():
 
 
 def test_fs_throw_from_sig_ref_crval1():
-    """The throw is |median CRVAL1(SIG=T) - median CRVAL1(SIG=F)| for the IF/pol.
+    """The throw is |median CRVAL1(SIG=T) - median CRVAL1(SIG=F)| for the
+    IF/pol.
 
     Pins the sign convention (absolute value) and that both scans are used.
     """
@@ -75,7 +78,8 @@ def test_fs_throw_is_none_without_both_phases():
 
 
 def test_session_restricted_entry_masks_only_its_sessions():
-    """A 3-tuple entry applies only in its listed sessions; a 2-tuple everywhere.
+    """A 3-tuple entry applies only in its listed sessions; a 2-tuple
+    everywhere.
 
     This lets a carrier that wanders between sessions be masked tightly at
     its measured position (stage 5 / recurring carriers) instead of widely.

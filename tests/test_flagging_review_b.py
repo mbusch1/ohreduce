@@ -163,7 +163,8 @@ def test_b4_partner_index_tuple_behaviour_unchanged():
 
 
 def test_b4_partner_index_accepts_per_line_ranges():
-    """One range per line: a channel outside ITS line's range has no partner."""
+    """One range per line: a channel outside ITS line's range has no
+    partner."""
     f = _if1_axis()
     ranges = [(-10.0, 10.0), (-40.0, 40.0)]  # OH1665 narrow, OH1667 wide
     idx = partner_line_index(f, (R65, R67), ranges)
@@ -213,7 +214,8 @@ def _sloped_with_gap():
 
 
 def test_b5_median_fill_flags_the_neighbours_of_a_masked_run():
-    """Documents the bug, kept by default: channels beside the gap are flagged."""
+    """Documents the bug, kept by default: channels beside the gap are
+    flagged."""
     v, y, gap = _sloped_with_gap()
     cfg = types.SimpleNamespace(protect_kms=(-40.0, 40.0))
     _, mask, _ = stage2_channel_mask(cfg, _AxisSpec(v, y), [F1667])
@@ -234,7 +236,8 @@ def test_b5_interp_fill_does_not_flag_the_neighbours():
 
 
 def test_b5_interp_fill_still_flags_a_spike():
-    """The fix must not blind the mask: a 20-sigma spike beside the gap is flagged."""
+    """The fix must not blind the mask: a 20-sigma spike beside the gap is
+    flagged."""
     v, y, gap = _sloped_with_gap()
     y[gap.stop + 20] += 0.2
     cfg = types.SimpleNamespace(protect_kms=(-40.0, 40.0))

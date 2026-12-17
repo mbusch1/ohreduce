@@ -251,13 +251,13 @@ def flag_rfi_velocity(
     absorption) can be excluded -- any genuine narrow absorption deeper
     than ``sigma_neg`` would be masked with it.
 
-    Inputs: ``v`` (km/s) and ``ysub`` (K, baseline-subtracted) per
-    channel; ``protect_kms`` one (lo, hi) range or a list (see
-    :func:`protect_mask`); ``rms`` (K) is the off-line noise used for the negative
-    threshold (default: MAD sigma of ``ysub``).  Thresholds are in
-    sigma; ``grow``/``grow_neg`` dilate the positive/negative flags by
-    that many channels each side; ``noise_win``/``guard_win`` are median
-    filter widths in channels.  Returns a boolean mask, True = flagged.
+    Inputs: ``v`` (km/s) and ``ysub`` (K, baseline-subtracted) per channel;
+    ``protect_kms`` one (lo, hi) range or a list (see :func:`protect_mask`);
+    ``rms`` (K) is the off-line noise used for the negative threshold (default:
+    MAD sigma of ``ysub``).  Thresholds are in sigma; ``grow``/``grow_neg``
+    dilate the positive/negative flags by that many channels each side;
+    ``noise_win``/``guard_win`` are median filter widths in channels.  Returns
+    a boolean mask, True = flagged.
     """
     from scipy.ndimage import binary_dilation, median_filter
 
@@ -441,13 +441,15 @@ def local_rebaseline(
     # re-enter on a later iteration because new_keep is recomputed from
     # scratch rather than intersected with keep.
     for _ in range(max(1, int(niter))):
-        # Too few points left for a stable fit of this order: keep the last fit.
+        # Too few points left for a stable fit of this order: keep the last
+        # fit.
         if int(keep.sum()) < order + 2:
             break
         coef = np.polyfit(x[keep], yy[keep], order)
         resid = yy - np.polyval(coef, x)
         sig = float(mad_sigma(resid[keep]))
-        # Degenerate scatter (zero or NaN) would clip nothing useful: stop here.
+        # Degenerate scatter (zero or NaN) would clip nothing useful: stop
+        # here.
         if not np.isfinite(sig) or sig <= 0:
             break
         new_keep = np.abs(resid) < nsigma * sig

@@ -96,8 +96,9 @@ def capture_session(
 
 
 def _residual_stack(cap, pol, csl):
-    """Stage-2 residual of every scan of ``pol`` over the channel slice ``csl``,
-    stacked in time, in units of its robust noise; plus the scan boundaries."""
+    """Stage-2 residual of every scan of ``pol`` over the channel slice
+    ``csl``, stacked in time, in units of its robust noise; plus the scan
+    boundaries."""
     rows, bounds = [], [0]
     for r in cap["scans"][pol]:
         wf = np.asarray(r["wf"], float)
@@ -109,7 +110,8 @@ def _residual_stack(cap, pol, csl):
 
 
 def stage_masks(cap, pol, csl=slice(None)):
-    """Cumulative cell masks after each stage, as {key: bool [ndump_total, nchan]}.
+    """Cumulative cell masks after each stage, as {key: bool [ndump_total,
+    nchan]}.
 
     Keys follow :data:`STAGES`; a stage that did not run (option off) repeats
     the previous mask.  "channels" adds the union's channel masks (with the
@@ -317,7 +319,8 @@ def plot_options(
 ):
     """Compare option sets on the same (session, source, IF): the raw residual,
     then each capture's final mask (all stages), with cells masked by one
-    option set but not by the first drawn in black.  ``caps``: {label: capture},
+    option set but not by the first drawn in black.  ``caps``: {label:
+    capture},
     first = reference.  Returns the Figure."""
     import matplotlib.pyplot as plt
 

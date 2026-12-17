@@ -57,7 +57,8 @@ def rebuilt(agbt19a484_cfg):
         df = pd.read_csv(f)
         fsky = F1720 * (1.0 - df["velocity_kms"].values / C_KMS)
         hit = (fsky >= RFI_HZ[0]) & (fsky <= RFI_HZ[1])
-        # No channel falls in the RFI band: leave the file (and its bytes) alone.
+        # No channel falls in the RFI band: leave the file (and its bytes)
+        # alone.
         if not hit.any():
             continue
         # Blank the cleaned spectrum in the RFI band.
@@ -78,7 +79,8 @@ def _assert_identical(new_csv, ref_csv):
     # Compare column by column so a failure names the column.
     for col in ref.columns:
         a, b = new[col].to_numpy(), ref[col].to_numpy()
-        # Float columns: exact equality, NaN in the same places counts as equal.
+        # Float columns: exact equality, NaN in the same places counts as
+        # equal.
         if a.dtype.kind == "f":
             assert np.array_equal(
                 a, b, equal_nan=True

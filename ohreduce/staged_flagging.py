@@ -29,7 +29,8 @@ Four stages, each at the level where its target is visible:
   3. average          -- :func:`masked_weighted_average`, radiometer-weighted,
                          honouring the stage-1/2 masks cell by cell (dysh flag
                          rules do not survive the frequency-switch fold reliably).
-  4. per channel, on the session average -- :func:`session_carrier_mask`: narrow
+  4. per channel, on the session average -- :func:`session_carrier_mask`:
+     narrow
                          channels far above a high-passed baseline.  This is where
                          a steady carrier finally stands out, and it must happen
                          while the axis is still topocentric: after LSR conversion
@@ -40,11 +41,11 @@ Four stages, each at the level where its target is visible:
                          symmetric in-window feature is kept as possible sky and
                          recorded as a candidate.
 
-Candidates from every session feed :func:`recurring_topocentric_carriers`, which
-promotes a symmetric in-window feature to a carrier only if it recurs at a FIXED
-topocentric frequency across sessions whose topocentric-to-LSR shifts differ
-enough to tell the two frames apart -- the one test that separates a carrier
-from a real line that happens to be equally bright in both pols.
+Candidates from every session feed :func:`recurring_topocentric_carriers`,
+which promotes a symmetric in-window feature to a carrier only if it recurs at
+a FIXED topocentric frequency across sessions whose topocentric-to-LSR shifts
+differ enough to tell the two frames apart -- the one test that separates a
+carrier from a real line that happens to be equally bright in both pols.
 
 As actually wired in ``calibrate._reduce_staged`` (2026-10 review note; the
 list above is the original four-stage design):
@@ -83,7 +84,8 @@ C_KMS = 299792.458
 
 
 def _stage2_residual(wf, run_size=31, edge_frac=0.06):
-    """Stage-2 normalised residual of one waterfall: ``(z, sigma_chan, sigma_ref)``.
+    """Stage-2 normalised residual of one waterfall:
+    ``(z, sigma_chan, sigma_ref)``.
 
     Each channel's time median is subtracted, then each dump's median across
     channels; ``z`` is that residual over the running median (``run_size``
@@ -126,15 +128,15 @@ def waterfall_channel_mask(
     """Boolean mask [ndump, nchan] of cells to drop from one scan's waterfall.
 
     Each channel's time median is subtracted (removing the bandpass, any steady
-    line AND any steady carrier -- both are stage 4's business), then each dump's
-    median across channels (broadband gain wobble).  A cell is flagged when it
-    lies more than ``nsigma_cell`` times the REFERENCE temporal sigma from zero
-    -- the running median (``run_size`` channels) of the neighbouring channels'
-    robust temporal sigmas, not the channel's own (a flickering channel would
-    otherwise hide behind its own inflated scatter); a whole channel is flagged
-    when its own temporal sigma is an outlier against that reference (a channel
-    that flickers).  Band edges (``edge_frac`` of the channels at each end)
-    are left alone.
+    line AND any steady carrier -- both are stage 4's business), then each
+    dump's median across channels (broadband gain wobble).  A cell is flagged
+    when it lies more than ``nsigma_cell`` times the REFERENCE temporal sigma
+    from zero -- the running median (``run_size`` channels) of the neighbouring
+    channels' robust temporal sigmas, not the channel's own (a flickering
+    channel would otherwise hide behind its own inflated scatter); a whole
+    channel is flagged when its own temporal sigma is an outlier against that
+    reference (a channel that flickers).  Band edges (``edge_frac`` of the
+    channels at each end) are left alone.
 
     ``wf`` is the [ndump, nchan] calibrated waterfall in K, NaN where stage 1
     already removed a dump.  Called per scan and pol by
@@ -173,8 +175,9 @@ def waterfall_channel_mask(
 
 
 def _window_hits(v, M, thr, axis):
-    """Bool, same shape as ``v``: samples covered by a length-``M`` window along
-    ``axis`` whose sum exceeds ``thr * M`` in absolute value (either sign)."""
+    """Bool, same shape as ``v``: samples covered by a length-``M`` window
+    along ``axis`` whose sum exceeds ``thr * M`` in absolute value (either
+    sign)."""
     v = np.moveaxis(v, axis, -1)
     n = v.shape[-1]
     c = np.concatenate(
@@ -207,13 +210,14 @@ def sumthreshold_mask(
     """SumThreshold (Offringa et al. 2010, MNRAS 405, 155) on one scan's
     stage-2 residual: cells to drop, [ndump, nchan] bool.
 
-    The waterfall is normalised exactly as in stage 2 (:func:`_stage2_residual`:
-    channel time median and dump median removed, divided by the neighbouring
-    channels' temporal sigma), so steady lines and carriers are invisible here.
-    For each window length M (along frequency, then along time) a run of M
-    samples is flagged when its mean exceeds ``chi1 / rho**log2(M)`` in
-    absolute value; already-flagged samples count at that threshold with their
-    own sign (NaN counts 0), so a burst's wings are picked up next to its core.
+    The waterfall is normalised exactly as in stage 2
+    (:func:`_stage2_residual`: channel time median and dump median removed,
+    divided by the neighbouring channels' temporal sigma), so steady lines and
+    carriers are invisible here. For each window length M (along frequency,
+    then along time) a run of M samples is flagged when its mean exceeds
+    ``chi1 / rho**log2(M)`` in absolute value; already-flagged samples count at
+    that threshold with their own sign (NaN counts 0), so a burst's wings are
+    picked up next to its core.
     M = 1 is stage 2's single-cell cut at the same ``chi1``.  This finds
     moderate RFI that is extended in frequency or time -- e.g. 30 channels at
     1.5 sigma -- below stage 2's per-cell cut.
@@ -283,7 +287,8 @@ def _dagostino_skew_z(g1, n):
 
 
 def _anscombe_kurt_z(b2, n):
-    """Approximately N(0,1) score of Pearson kurtosis ``b2`` from ``n`` samples.
+    """Approximately N(0,1) score of Pearson kurtosis ``b2`` from ``n``
+    samples.
 
     Anscombe & Glynn (1983) transform, as in ``scipy.stats.kurtosistest``.
     ``b2`` is the Pearson (NOT excess) kurtosis m4 / m2**2, so a Gaussian
@@ -320,7 +325,8 @@ def waterfall_moment_flags(
     edge_frac=0.06,
     min_dumps=20,
 ):
-    """Channels whose time behaviour is non-Gaussian: sparse bursts below stage 2.
+    """Channels whose time behaviour is non-Gaussian: sparse bursts below stage
+    2.
 
     Stage 2 works on robust (MAD) statistics on purpose, which makes it blind
     to a channel that carries a few moderate bursts -- e.g. 3 dumps of 120 at
@@ -437,7 +443,8 @@ def waterfall_moment_flags(
 
 
 def _dump_column_z(wf, cols, hp_size=41, edge_frac=0.06):
-    """[ndump, len(cols)] high-passed amplitude at ``cols``, per dump, in its own sigma.
+    """[ndump, len(cols)] high-passed amplitude at ``cols``, per dump, in its
+    own sigma.
 
     The high pass is SPECTRAL -- each dump minus its own running median across
     channels.  Never temporal: a channel's time median IS the steady carrier
@@ -483,7 +490,8 @@ def carrier_waterfall_flags(
     edge_frac=0.06,
     max_burst_frac=0.5,
 ):
-    """Re-test catalogued carrier channels where their time structure is visible.
+    """Re-test catalogued carrier channels where their time structure is
+    visible.
 
     A carrier found anywhere in the survey is a *candidate* everywhere, but
     masking it in every session costs 7-17% of the channels inside the
@@ -570,8 +578,9 @@ def masked_weighted_average(waterfalls, masks, weights):
     """Average a list of scan waterfalls cell by cell, honouring masks.
 
     ``waterfalls`` / ``masks`` are lists of [ndump_i, nchan] arrays and
-    ``weights`` a list of per-dump weight vectors (EXPOSURE / TSYS**2).  Returns
-    (average, per-channel summed weight); channels with no surviving cell are NaN.
+    ``weights`` a list of per-dump weight vectors (EXPOSURE / TSYS**2).
+    Returns (average, per-channel summed weight); channels with no surviving
+    cell are NaN.
 
     Not used by ``calibrate._reduce_staged``, which time-averages with dysh's
     ``ScanBlock.timeaverage`` instead.  A dump whose weight is non-finite
@@ -604,12 +613,14 @@ def masked_weighted_average(waterfalls, masks, weights):
 
 
 # --------------------------------------------------------------------------
-# Partner main line: a real OH line appears in 1665 AND 1667 at one LSR velocity
+# Partner main line: a real OH line appears in 1665 AND 1667 at one LSR
+# velocity
 # --------------------------------------------------------------------------
 
 
 def partner_line_index(f_lsr_hz, restfreqs_hz, protect_kms):
-    """For each channel, the channel where the OTHER line sits at the same LSR velocity.
+    """For each channel, the channel where the OTHER line sits at the same LSR
+    velocity.
 
     ``restfreqs_hz`` are the lines sharing this IF (e.g. OH 1665 and 1667).  A
     channel inside one line's protected velocity window maps to the channel of
@@ -648,7 +659,8 @@ def partner_line_index(f_lsr_hz, restfreqs_hz, protect_kms):
     if len(rest) != 2 or f.size < 2:
         return out
     order = np.argsort(f)
-    # Half a channel of slack at each end of the band for nearest-channel rounding.
+    # Half a channel of slack at each end of the band for nearest-channel
+    # rounding.
     half = 0.5 * float(np.median(np.abs(np.diff(f))))
     fmin, fmax = f[order[0]] - half, f[order[-1]] + half
     # Both directions: 1665-window channels -> 1667, and 1667 -> 1665, each
@@ -674,7 +686,8 @@ def partner_line_index(f_lsr_hz, restfreqs_hz, protect_kms):
 
 
 def _partner_confirms(z, c, partner_idx, veto_nsigma, reach=1):
-    """True when the partner line shows same-sign z >= veto_nsigma at c's velocity.
+    """True when the partner line shows same-sign z >= veto_nsigma at c's
+    velocity.
 
     ``z`` is the [nchan] significance spectrum, ``c`` the candidate channel,
     ``partner_idx`` from :func:`partner_line_index` (or None), and ``reach``
@@ -799,7 +812,8 @@ def scan_delay_ratio(
     band_us=(5.0, 35.0),
     floor_min_us=100.0,
 ):
-    """Window-scale delay power of a scan average, relative to its own white floor.
+    """Window-scale delay power of a scan average, relative to its own white
+    floor.
 
     For each line in the IF, an order-``order`` polynomial is fitted over the
     two WINGS (``core_kms`` <= |v| <= ``halfwin_kms`` about LSR 0) and each wing
@@ -880,7 +894,8 @@ def scan_delay_ratio(
 
 
 def bad_scans_by_delay(ratios, max_ratio=3.0):
-    """Scans whose window-scale delay ratio exceeds ``max_ratio`` (NaN never flags).
+    """Scans whose window-scale delay ratio exceeds ``max_ratio`` (NaN never
+    flags).
 
     ``ratios`` is one :func:`scan_delay_ratio` value per scan, in scan order;
     returns a bool array of the same length (True = drop the scan).  The
@@ -923,7 +938,8 @@ def _highpass(y, size):
 
 
 def _cluster_fill(mask_idx, nchan, max_gap=12, min_count=4, grow=1):
-    """Spans to mask whole: runs of >= ``min_count`` flags, gaps <= ``max_gap``.
+    """Spans to mask whole: runs of >= ``min_count`` flags, gaps <=
+    ``max_gap``.
 
     A dense comb of RFI (e.g. s08 XX at 1667.64-1667.75 MHz, alternating
     +-10-15 sigma over ~70 kHz) is flagged channel by channel, but the channels
@@ -947,7 +963,8 @@ def _cluster_fill(mask_idx, nchan, max_gap=12, min_count=4, grow=1):
     start = 0
     # k runs one past the last flag so that the final run is closed too.
     for k in range(1, idx.size + 1):
-        # Gap wider than max_gap, or end of the flags: the current run ends here.
+        # Gap wider than max_gap, or end of the flags: the current run ends
+        # here.
         if k == idx.size or idx[k] - idx[k - 1] > max_gap:
             # Enough flags in the run: mask it from first to last flag, grown.
             if k - start >= min_count:
@@ -1050,8 +1067,8 @@ def session_carrier_mask(
 
     ``spec_by_pol`` maps plnum -> session-average spectrum on the shared
     topocentric ``freq_hz`` axis; ``protect`` is a boolean channel mask of the
-    science windows (every line in the IF).  Outside ``protect`` any channel above
-    ``nsigma`` (either sign) is flagged.  Inside it a channel above
+    science windows (every line in the IF).  Outside ``protect`` any channel
+    above ``nsigma`` (either sign) is flagged.  Inside it a channel above
     ``nsigma_protect`` is flagged only when its pol exceeds the other pol by
     ``asym_nsigma`` combined sigma -- an unpolarized line never does (measured:
     |asym| <= 1.3 on 38+45's 16-sigma OH lines).  That test is absolute, so a
@@ -1088,12 +1105,13 @@ def session_carrier_mask(
 
     The ghost test always uses the single-channel z, whatever ``kernels``
     holds.  A k-channel box counts as in-window when any of its channels is
-    protected; its partner is that of its first channel that has one.  Units: ``freq_hz`` [Hz], spectra in K (NaN = masked),
-    ``throw_hz`` [Hz]; all sigma thresholds are dimensionless.  Also run on
-    the stage-5 epoch stacks by ``calibrate.stage5_epoch_carriers``.
+    protected; its partner is that of its first channel that has one.  Units:
+    ``freq_hz`` [Hz], spectra in K (NaN = masked), ``throw_hz`` [Hz]; all sigma
+    thresholds are dimensionless.  Also run on the stage-5 epoch stacks by
+    ``calibrate.stage5_epoch_carriers``.
 
-    Returns (masks {plnum: bool array}, candidates DataFrame with freq_hz, plnum,
-    nchan, z, asym, in_protect, partner_z, flagged).
+    Returns (masks {plnum: bool array}, candidates DataFrame with freq_hz,
+    plnum, nchan, z, asym, in_protect, partner_z, flagged).
     """
     # Shared set-up: non-edge range, a high-passed copy of each pol, and the
     # in-window threshold (partner rule in a two-line IF, else asymmetry).
@@ -1114,7 +1132,8 @@ def session_carrier_mask(
     # ``kernels`` holds (review A-R4: it used to exist only when 1 was a
     # kernel, so kernels=(2,) silently switched the ghost test off).
     z1 = {}
-    # One z spectrum per pol, from that pol's own MAD sigma (zeros if unusable).
+    # One z spectrum per pol, from that pol's own MAD sigma (zeros if
+    # unusable).
     for p in pols:
         s1 = float(mad_sigma(hp[p][lo:hi]))
         z1[p] = (
@@ -1189,11 +1208,13 @@ def session_carrier_mask(
                 # sigma, signed so that "this pol stronger" is positive.  NaN
                 # when there is no other pol (or it is masked there).
                 asym = np.nan
-                # Asymmetry needs a second pol; the first other pol is the comparison.
+                # Asymmetry needs a second pol; the first other pol is the
+                # comparison.
                 if others:
                     q = others[0]
                     den = np.hypot(sig[p], sig[q])
-                    # Zero/NaN combined sigma: asym stays NaN (never polarized).
+                    # Zero/NaN combined sigma: asym stays NaN (never
+                    # polarized).
                     if np.isfinite(den) and den > 0:
                         asym = (box[p][c] - box[q][c]) / den * np.sign(z[p][c])
                 inside = bool(pbox[c])
@@ -1270,7 +1291,8 @@ def session_carrier_mask(
         pos = pos[pos.flagged & (pos.z > 0)]
         # Each positive flagged feature: its pol, centre [Hz] and width k.
         for p, f0, k in zip(pos.plnum, pos.freq_hz, pos.nchan):
-            # A wiggle of a fold ghost has no images of its own: do not propagate.
+            # A wiggle of a fold ghost has no images of its own: do not
+            # propagate.
             if ghost_ratio and _is_fold_image(
                 f,
                 z1[p],
@@ -1320,9 +1342,9 @@ def recurring_topocentric_carriers(
 
     ``candidates`` has one row per candidate with columns session, freq_hz
     (topocentric) and lsr_ratio (f_lsr / f_topo for that session).  Candidates
-    are clustered in topocentric frequency; a cluster is a carrier when it spans
-    at least ``min_sessions`` sessions, those sessions' frame shifts span at
-    least ``min_vframe_span_kms``, and its topocentric spread is below
+    are clustered in topocentric frequency; a cluster is a carrier when it
+    spans at least ``min_sessions`` sessions, those sessions' frame shifts span
+    at least ``min_vframe_span_kms``, and its topocentric spread is below
     ``frame_ratio`` times its LSR spread (a real line does the opposite).
 
     Clustering is single-linkage: consecutive sorted frequencies closer than
@@ -1433,7 +1455,8 @@ def epoch_groups(vshift_by_session, tol_kms=1.0):
 
 
 def topocentric_stack(ref_hz, axes_hz, spectra, hp_size=41, edge_frac=0.06):
-    """Inverse-variance mean of high-passed spectra on a reference topocentric axis.
+    """Inverse-variance mean of high-passed spectra on a reference topocentric
+    axis.
 
     Each input is high-passed on its own axis (removing its bandpass), weighted
     by 1/sigma^2 from its own MAD, and interpolated onto ``ref_hz``.  NaN
@@ -1497,7 +1520,8 @@ def topocentric_stack(ref_hz, axes_hz, spectra, hp_size=41, edge_frac=0.06):
 def catalogue_stack_test(
     entries, records, nsigma=4.0, clip=5.0, hp_size=41, edge_frac=0.06
 ):
-    """Stage 6b: which catalogued carriers are present when ALL sessions are stacked.
+    """Stage 6b: which catalogued carriers are present when ALL sessions are
+    stacked.
 
     Stage 6 re-tests each catalogue frequency in each session and masks it only
     where that session shows it.  A carrier below a session's threshold is
@@ -1510,10 +1534,10 @@ def catalogue_stack_test(
     combined as a Stouffer sum S = sum(z) / sqrt(n).
 
     ``entries`` are ``(center_hz, halfwidth_hz[, ...])`` topocentric [Hz] (the
-    stage-6 catalogue); ``records`` are ``(f_topo_hz, spectrum)`` pairs, one per
-    cached session average and pol (NaN = masked).  A real line is fixed in
-    LSR, so across sessions it lands on a given topocentric frequency only
-    when the Doppler offsets agree; spread over the whole cache its clipped
+    stage-6 catalogue); ``records`` are ``(f_topo_hz, spectrum)`` pairs, one
+    per cached session average and pol (NaN = masked).  A real line is fixed in
+    LSR, so across sessions it lands on a given topocentric frequency only when
+    the Doppler offsets agree; spread over the whole cache its clipped
     contribution is small.  Returns a DataFrame (center_hz, halfwidth_hz, n,
     z, flagged) in entry order; ``flagged`` is |z| >= ``nsigma``.  Flagged
     entries are meant for :func:`ohreduce.calibrate.apply_recurring_carriers`.
@@ -1571,16 +1595,16 @@ def global_carrier_catalogue(
     """Carriers to mask in EVERY session, from stage-4 and stage-5 flags.
 
     ``candidates`` has columns freq_hz (topocentric), flagged, and a
-    ``sessions`` column holding a frozenset of the sessions that flagged it (one
-    session for a stage-4 row, the whole epoch group for a stage-5 row, marked
-    ``stage5=True``).  Flagged frequencies are clustered within ``tol_hz``; a
-    cluster qualifies when it comes from a stage-5 stack (already a recurrence
-    test) or was flagged in at least ``min_sessions`` sessions.  Every member
-    frequency is kept as its own entry of +-``halfwidth_chan`` channels, so a
-    wandering carrier is masked where it was seen rather than over its whole
-    range.  A carrier below threshold in one session is still there: the audit
-    of the stage 1-5 products found 5.5-5.8 sigma leftovers of catalogued
-    carriers in single sessions and epoch stacks.
+    ``sessions`` column holding a frozenset of the sessions that flagged it
+    (one session for a stage-4 row, the whole epoch group for a stage-5 row,
+    marked ``stage5=True``).  Flagged frequencies are clustered within
+    ``tol_hz``; a cluster qualifies when it comes from a stage-5 stack (already
+    a recurrence test) or was flagged in at least ``min_sessions`` sessions.
+    Every member frequency is kept as its own entry of +-``halfwidth_chan``
+    channels, so a wandering carrier is masked where it was seen rather than
+    over its whole range.  A carrier below threshold in one session is still
+    there: the audit of the stage 1-5 products found 5.5-5.8 sigma leftovers of
+    catalogued carriers in single sessions and epoch stacks.
 
     ``df_hz`` is the channel width [Hz].  Member frequencies are snapped to a
     quarter-channel grid so near-duplicates (both pols, both kernels) give one
@@ -1638,7 +1662,8 @@ def global_carrier_catalogue(
         # One narrow entry per distinct member frequency (quarter-channel
         # grid), so a wandering carrier is masked only where it was seen.
         if ok:
-            # Each distinct member frequency becomes its own narrow catalogue entry.
+            # Each distinct member frequency becomes its own narrow catalogue
+            # entry.
             for fc in np.unique(
                 np.round(d.freq_hz.to_numpy() / (0.25 * df_hz)) * 0.25 * df_hz
             ):

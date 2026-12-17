@@ -46,7 +46,8 @@ class FakeSpec:
         return FakeSpec(out_axis, bug=self._bug)
 
 
-# restore_lsrk_axis / checked_average set private names; expose them on the fake
+# restore_lsrk_axis / checked_average set private names; expose them on the
+# fake
 def _set_spectral_axis(self, v):
     """Setter for FakeSpec._spectral_axis that counts restores."""
     self.restore_count += 1
@@ -60,7 +61,8 @@ FakeSpec._observer = property(
 
 
 def test_buggy_average_is_repaired():
-    """A topocentrically rebuilt axis is replaced by the reference LSRK axis."""
+    """A topocentrically rebuilt axis is replaced by the reference LSRK
+    axis."""
     ref = FakeSpec(F_LSRK, bug=True)
     avg = checked_average([ref, FakeSpec(F_LSRK, bug=True)])
     assert np.allclose(avg.spectral_axis.to_value(u.Hz), F_LSRK)

@@ -171,7 +171,8 @@ def test_per_line_protect_must_lie_inside_analysis(tmp_path):
 
 
 def test_finalize_protect_override_keeps_h_line(tmp_path):
-    """On the C axis an H line at +150 km/s survives only with the RRL ranges."""
+    """On the C axis an H line at +150 km/s survives only with the RRL
+    ranges."""
     cfg = rrl_cfg(tmp_path)
     v = np.linspace(400, -400, 8001)
     y = (

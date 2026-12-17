@@ -45,10 +45,11 @@ import numpy as np
 
 from .dysh_compat import frame_aware_average
 
-# Payloads whose average pointing sits farther than this from the
-# position's reference pointing (the payload pointing with the most others
-# within this tolerance) are data for some other patch of sky (AGBT21A_088 s06: OBJECT said G093-ON-2143 while the telescope was
-# slewing through Cygnus) and are dropped with a warning.
+# Payloads whose average pointing sits farther than this from the position's
+# reference pointing (the payload pointing with the most others within this
+# tolerance) are data for some other patch of sky (AGBT21A_088 s06: OBJECT said
+# G093-ON-2143 while the telescope was slewing through Cygnus) and are dropped
+# with a warning.
 POINTING_TOL_ARCMIN = 3.0
 
 
@@ -153,7 +154,8 @@ def combine_position(cfg, name, window, plnums=(0, 1), verbose=True):
     for plnum in plnums:
         payloads = load_cache(cfg, name, win_cfg["ifnums"], plnum)
         specs = [p["spec"] for p in payloads]
-        # No cached sessions for this pol: leave it out of the Stokes I average.
+        # No cached sessions for this pol: leave it out of the Stokes I
+        # average.
         if not specs:
             continue
         # Staged flagging masks channels differently per session, so any
@@ -164,10 +166,11 @@ def combine_position(cfg, name, window, plnums=(0, 1), verbose=True):
         avg = frame_aware_average(specs, weights="tsys", nan_policy=policy)
         per_pol[plnum] = avg
         # The IFs of one window run simultaneously (the 1666 band is two
-        # byte-identical windows in AGBT19A_484, ifnums 1,2), so they share one on-source
-        # clock time: per session, the mean over its IF payloads, then
-        # summed over sessions.  Equal to sum/len(ifnums) when every session
-        # has every IF, and still right when a payload is missing (C-B4).
+        # byte-identical windows in AGBT19A_484, ifnums 1,2), so they share one
+        # on-source clock time: per session, the mean over its IF payloads,
+        # then summed over sessions.  Equal to sum/len(ifnums) when every
+        # session has every IF, and still right when a payload is missing
+        # (C-B4).
         per_session = {}
         for p in payloads:
             per_session.setdefault(p["session"], []).append(p["exposure"])

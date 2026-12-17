@@ -1,4 +1,5 @@
-"""Unit tests for ohreduce.simple (port of the GBTIDL sumthreshold.pro + kurtclean.pro)."""
+"""Unit tests for ohreduce.simple (port of the GBTIDL sumthreshold.pro +
+kurtclean.pro)."""
 
 import numpy as np
 import pytest
@@ -12,7 +13,8 @@ def _bandpass(nchan, rng):
 
 
 def _scan(nint=16, nchan=2048, seed=1, noise=0.02):
-    """Raw FSW-like records: 4 states per integration, counts ~ bandpass*(1+noise)."""
+    """Raw FSW-like records: 4 states per integration, counts ~
+    bandpass*(1+noise)."""
     rng = np.random.default_rng(seed)
     bp = _bandpass(nchan, rng)
     rows, intnum, sig, cal = [], [], [], []
@@ -47,7 +49,8 @@ def test_running_kurtosis_matches_direct_and_is_sign_symmetric():
     x = rng.standard_normal(500)
     x[250] += 12.0
     k = simple.running_kurtosis(x, 20)
-    # direct computation at a few centres (IDL KURTOSIS: excess, sample variance)
+    # direct computation at a few centres (IDL KURTOSIS: excess, sample
+    # variance)
     for i in (100, 250, 260, 400):
         w = x[i - 20 : i + 21]
         d = w - w.mean()
@@ -74,7 +77,8 @@ def test_kurtosis_replaces_positive_and_negative_birdies_and_respects_protect():
     )
     assert bad[1000] and bad[1001] and bad[2500]
     assert not bad[3250:3350].any()
-    # tight: only the spike (+-1 channel) is replaced, not the 101-channel window
+    # tight: only the spike (+-1 channel) is replaced, not the 101-channel
+    # window
     assert bad.sum() < 12
     # kmax: protection is overridden for very high kurtosis
     bad2 = simple.kurtosis_bad(c, protect, kmax=15.0, tight=5)
@@ -90,10 +94,10 @@ def test_kurtosis_leaves_a_broad_line_alone_when_protected():
     )
     protect = (x > 1900) & (x < 2100)
     assert not simple.kurtosis_bad(c, protect, kmax=None).any()
-    # Kurtosis peaks (~15 here) when the line sits at the WINDOW EDGE, where the
-    # data are baseline; tight=5 then rejects those channels, so even kmax=15
-    # replaces nothing in the protected range, and a 50-sigma line of sigma 8
-    # channels survives unprotected.
+    # Kurtosis peaks (~15 here) when the line sits at the WINDOW EDGE, where
+    # the data are baseline; tight=5 then rejects those channels, so even
+    # kmax=15 replaces nothing in the protected range, and a 50-sigma line of
+    # sigma 8 channels survives unprotected.
     assert simple.running_kurtosis(c, 50).max() > 14
     assert not simple.kurtosis_bad(c, protect, kmax=15.0).any()
     assert not simple.kurtosis_bad(c, None).any()
@@ -326,7 +330,8 @@ class _FakeFile:
 
 
 class _FakeSDF:
-    """Minimal stand-in for dysh GBTFITSLoad: _index + _sdf[fi]._bintable[bt].data."""
+    """Minimal stand-in for dysh GBTFITSLoad: _index +
+    _sdf[fi]._bintable[bt].data."""
 
     def __init__(self, index, cols):
         self._index = index
@@ -414,7 +419,8 @@ def test_session_kurtosis_finds_weak_steady_carrier_in_both_phases():
     )
     bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
     assert bad_hz.size > 0 and np.all(np.abs(bad_hz - fc) < 3e3)
-    # changed in every record, at the carrier's channel on that record's own axis
+    # changed in every record, at the carrier's channel on that record's own
+    # axis
     ch = np.rint(
         (fc - cols["CRVAL1"]) / cols["CDELT1"] + cols["CRPIX1"] - 1
     ).astype(int)
@@ -560,7 +566,8 @@ def test_build_carrier_catalogue_keeps_topocentric_rejects_source_fixed(
             )
             for d in (-300.0, 0.0, 400.0)
         ]  # carrier, jitter < tol
-        # a line fixed in the source frame: topocentric frequency moves with VFRAME
+        # a line fixed in the source frame: topocentric frequency moves with
+        # VFRAME
         r.append(
             dict(
                 session=sess,
@@ -701,7 +708,8 @@ def test_fill_runs_linear_bridges_comb_and_keeps_broad_line():
     assert simple.fill_runs_linear(sp, mask) == 54
     out = np.ma.getdata(sp._data)
     assert np.all(np.isfinite(out)) and not np.ma.getmaskarray(sp._data).any()
-    # a chord under the curvature: < 0.5 mK per channel, < 2% of the line's integral
+    # a chord under the curvature: < 0.5 mK per channel, < 2% of the line's
+    # integral
     assert np.max(np.abs(out[mask] - line[mask])) < 0.5e-3
     assert abs(out.sum() - line.sum()) < 0.02 * line.sum()
     assert np.array_equal(out[~mask], y[~mask])

@@ -46,7 +46,8 @@ def oh_cfg(tmp_path, **keys):
 
 
 def on_1667_axis(v_1665):
-    """Velocity on the 1667 axis of gas at radio velocity v on the 1665 axis."""
+    """Velocity on the 1667 axis of gas at radio velocity v on the 1665
+    axis."""
     return C_KMS * (1 - F1665 / F1667 * (1 - v_1665 / C_KMS))
 
 
@@ -245,7 +246,8 @@ def test_postbaseline_all_fit_band_needs_freq_column(tmp_path):
         products.postbaseline_all(cfg, verbose=False)
 
 
-# -- stage-2 mask and staged-flagging protection --------------------------------
+# -- stage-2 mask and staged-flagging protection
+# --------------------------------
 
 
 def test_save_prebaseline_protects_the_ghosts(tmp_path):

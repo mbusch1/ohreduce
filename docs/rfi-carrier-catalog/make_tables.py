@@ -69,7 +69,8 @@ rows = [
 ]
 (TAB / "chance.tex").write_text("\n".join(rows) + "\n\\bottomrule\n")
 
-# 3. significant cross-project recurrences (local expected < 0.1), merged across projects
+# 3. significant cross-project recurrences (local expected < 0.1), merged
+#    across projects
 x = t[t.other_projects.notna() & (t.xproj_expected < 0.1)].copy()
 x["key"] = np.round(x.center_mhz / 0.004).astype(int)
 # merge the matches of all projects: every carrier within 2.5 kHz of a
@@ -114,7 +115,8 @@ for _, g in xs.groupby(grp):
     rows.append(f"{f:.4f} & {seen} & {note} \\\\")
 (TAB / "xproj.tex").write_text("\n".join(rows) + "\n\\bottomrule\n")
 
-# 4. unidentified positive carriers (label none / roundfreq, z>0), most recurrent first
+# 4. unidentified positive carriers (label none / roundfreq, z>0), most
+#    recurrent first
 u = t[t.label.isin(["none", "roundfreq"]) & (t.z_med > 0)].sort_values(
     "frac", ascending=False
 )

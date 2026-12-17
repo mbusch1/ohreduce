@@ -81,7 +81,8 @@ def test_stage2_flags_a_flickering_channel_whole():
 
 
 def test_stage3_average_honours_cell_masks_and_weights():
-    """Masked cells get zero weight and per-dump weights act as radiometer weights.
+    """Masked cells get zero weight and per-dump weights act as radiometer
+    weights.
 
     Channel 2 is masked in scan b, so it averages scan a alone (1.0); other
     channels average 1 and 3 equally (2.0).  With weights 1 vs 3 the mean is
@@ -108,7 +109,8 @@ def test_stage3_average_honours_cell_masks_and_weights():
 
 
 def _pols(nchan=4000, sigma=0.01):
-    """Two-pol noise session averages on a 1030 Hz topocentric axis (shared RNG)."""
+    """Two-pol noise session averages on a 1030 Hz topocentric axis (shared
+    RNG)."""
     f = 1.66e9 + np.arange(nchan) * 1030.0
     yy = RNG.normal(0, sigma, nchan)
     xx = RNG.normal(0, sigma, nchan)
@@ -139,7 +141,8 @@ def test_stage4_flags_a_one_pol_carrier_inside_the_science_window():
 
 
 def test_stage4_keeps_an_unpolarized_line_inside_the_science_window():
-    """An equal-in-both-pols in-window feature is kept but listed as a candidate.
+    """An equal-in-both-pols in-window feature is kept but listed as a
+    candidate.
 
     This is the "possible sky" path: no mask, but a candidate row with
     flagged=False for the cross-session recurrence test.
@@ -174,7 +177,8 @@ def test_stage4_flags_anything_outside_the_window_and_its_fold_images():
 
 
 def test_stage4_does_not_propagate_images_of_a_ghost():
-    """Positive wiggles of a negative fold ghost are flagged but not propagated."""
+    """Positive wiggles of a negative fold ghost are flagged but not
+    propagated."""
     # s19 M31-5 (2026-10-14): a strong carrier (1657.8 MHz, z~240) leaves a
     # negative fold ghost one throw up whose high-passed comb has POSITIVE
     # wiggles (z~20-25).  Those wiggles were flagged as features and their
@@ -207,7 +211,8 @@ def test_stage4_does_not_propagate_images_of_a_ghost():
 
 
 def test_stage4_recognises_ghost_wiggles_in_the_gaps_of_a_comb():
-    """Ghost wiggles in a comb GAP are recognised although the parent is weak there.
+    """Ghost wiggles in a comb GAP are recognised although the parent is weak
+    there.
 
     The parent must be searched within the high-pass half-window one throw
     away, not just at the same channel.
@@ -235,12 +240,14 @@ def test_stage4_recognises_ghost_wiggles_in_the_gaps_of_a_comb():
 
 
 def test_stage4_real_s19_ghost_comb_leaves_the_sky_two_throws_up_clear():
-    """Regression on captured data: the s19 M31-5 1665 line region stays unmasked.
+    """Regression on captured data: the s19 M31-5 1665 line region stays
+    unmasked.
 
     Needs tests/data_s19_m31_5_stage4.npz (freq_hz, yy, xx, protect).
     """
     # Captured stage-4 input of AGBT25A_129 s19 M31-5 IF1 (2026-10-14), cropped
-    # at 1666.4 MHz.  A carrier comb at 1657.70-1657.98 MHz (|z| to ~400) puts a
+    # at 1666.4 MHz.  A carrier comb at 1657.70-1657.98 MHz (|z| to ~400) puts
+    # a
     # negative ghost at +throw; its positive high-pass wiggles sit in the GAPS
     # of the comb, where the parent is weak at the same channel but strong
     # within the high-pass window.  1665.72-1665.96 MHz is clean (|z| < 5) and
@@ -260,10 +267,11 @@ def test_stage4_real_s19_ghost_comb_leaves_the_sky_two_throws_up_clear():
 
 
 def test_stage4_treats_an_already_masked_parent_as_a_parent():
-    """A NaN (already masked) parent one throw away still marks a ghost wiggle."""
+    """A NaN (already masked) parent one throw away still marks a ghost
+    wiggle."""
     # In pass 2 the carrier itself is usually masked (NaN) by stage 6 before
-    # stage 4 runs, so its strength is gone from the spectrum -- but its ghost's
-    # wiggles are still there and must not be propagated either.
+    # stage 4 runs, so its strength is gone from the spectrum -- but its
+    # ghost's wiggles are still there and must not be propagated either.
     f, s = _pols_local()
     protect = np.zeros(f.size, bool)
     protect[2400:2600] = True
@@ -280,7 +288,8 @@ def test_stage4_treats_an_already_masked_parent_as_a_parent():
 
 
 def test_stage4_still_propagates_a_carrier_with_a_weaker_neighbour_one_throw_away():
-    """The ghost test must not suppress real carriers that merely have neighbours.
+    """The ghost test must not suppress real carriers that merely have
+    neighbours.
 
     Two unrelated positive carriers one throw apart: neither sits inside a
     negative ghost, so both get their fold images masked.
@@ -302,7 +311,8 @@ def test_stage4_still_propagates_a_carrier_with_a_weaker_neighbour_one_throw_awa
 
 
 def _cands(freqs, ratios):
-    """Candidate table with one session per row: session, freq_hz, lsr_ratio."""
+    """Candidate table with one session per row: session, freq_hz,
+    lsr_ratio."""
     return pd.DataFrame(
         dict(
             session=[f"s{i:02d}" for i in range(len(freqs))],
@@ -328,7 +338,8 @@ def test_recurrence_promotes_a_topocentric_fixed_feature():
 
 
 def test_recurrence_rejects_an_lsr_fixed_line():
-    """A feature fixed in LSR (a real line) wanders in topo and is not promoted.
+    """A feature fixed in LSR (a real line) wanders in topo and is not
+    promoted.
 
     tol_hz is widened so the wandering members still form one cluster; the
     frame test (topo spread vs LSR spread) must then reject it.
@@ -352,7 +363,8 @@ def test_recurrence_cannot_decide_on_a_short_frame_baseline():
 
 
 def test_stage4_never_propagates_negative_ghosts_back_onto_a_real_line():
-    """Negative features are never propagated: their images land on the real line.
+    """Negative features are never propagated: their images land on the real
+    line.
 
     A real line at 2000 has negative fold ghosts at 1000 and 3000; masking
     those is acceptable, but their +-throw images would mask the line.
@@ -381,7 +393,8 @@ def test_stage4_catches_a_moderate_one_pol_carrier_in_window():
     assert masks[0][2050]
 
 
-# partner-line veto -------------------------------------------------------------
+# partner-line veto
+# -------------------------------------------------------------
 
 from ohreduce.staged_flagging import partner_line_index, scan_channel_flags
 
@@ -390,18 +403,20 @@ R65, R67 = 1665.402e6, 1667.359e6
 
 
 def _if1_axis(n=16384, df=1030.0):
-    """IF1-like axis [Hz]: n channels of df centred on 1666.40 MHz (both lines)."""
+    """IF1-like axis [Hz]: n channels of df centred on 1666.40 MHz (both
+    lines)."""
     return (1666.40e6 - n / 2 * df) + np.arange(n) * df
 
 
 def _chan_at(f, rest, v):
-    """Channel of ``f`` nearest the line ``rest`` at radio velocity ``v`` [km/s]."""
+    """Channel of ``f`` nearest the line ``rest`` at radio velocity ``v``
+    [km/s]."""
     return int(np.argmin(np.abs(f - rest * (1 - v / 299792.458))))
 
 
 def test_partner_index_maps_1667_velocity_to_1665_velocity():
-    """A 1667 window channel maps to the 1665 channel at the same velocity (+-1);
-    channels outside both windows map to -1."""
+    """A 1667 window channel maps to the 1665 channel at the same velocity
+    (+-1); channels outside both windows map to -1."""
     f = _if1_axis()
     idx = partner_line_index(f, (R65, R67), (-40.0, 40.0))
     c67 = _chan_at(f, R67, +3.1)
@@ -427,7 +442,8 @@ def _protect(f):
 
 
 def test_stage4_partner_veto_keeps_a_real_line_and_flags_a_carrier():
-    """Two-line IF: a line seen at 1665 AND 1667 is kept; a lone spike is flagged.
+    """Two-line IF: a line seen at 1665 AND 1667 is kept; a lone spike is
+    flagged.
 
     The carrier is in one pol only here, but the partner rule ignores
     polarization -- what condemns it is the missing 1665 counterpart.
@@ -471,7 +487,8 @@ from ohreduce.staged_flagging import epoch_groups, topocentric_stack
 
 
 def test_epoch_groups_split_on_frame_shift():
-    """Sessions split into epochs by frame shift; every session lands in one group.
+    """Sessions split into epochs by frame shift; every session lands in one
+    group.
 
     Group order is by shift, so the -40 km/s cluster is first; the assert
     accepts either end to stay agnostic about sort direction.
@@ -496,13 +513,15 @@ def test_epoch_groups_split_on_frame_shift():
 
 
 def test_topocentric_stack_lifts_a_weak_fixed_carrier_above_threshold():
-    """16 sessions with a 3-sigma carrier at a fixed topocentric frequency stack
-    to > 8 sigma (ideal sqrt(16) * 3 = 12), despite sub-channel axis offsets.
+    """16 sessions with a 3-sigma carrier at a fixed topocentric frequency
+    stack to > 8 sigma (ideal sqrt(16) * 3 = 12), despite sub-channel axis
+    offsets.
     """
     rng = np.random.default_rng(3)
     ref = 1.660e9 + np.arange(4000) * 1030.0
     axes, spec = [], []
-    # Each member: axis offset by up to +-400 Hz, carrier in its nearest channel.
+    # Each member: axis offset by up to +-400 Hz, carrier in its nearest
+    # channel.
     for k in range(16):  # 16 session spectra, tiny axis offsets
         f = ref + rng.uniform(-400, 400)
         y = rng.normal(0, 0.01, f.size)
@@ -518,11 +537,13 @@ def test_topocentric_stack_lifts_a_weak_fixed_carrier_above_threshold():
 
 
 def test_topocentric_stack_does_not_inflate_channels_with_partial_coverage():
-    """A channel covered by one member only must not be judged as an N-member one."""
-    # Mask edges: members sit a fraction of a channel off the reference grid, so
-    # interpolation across their NaN runs leaves ONE member finite beside the
-    # mask.  A -3 sigma value there must not read as a -3*sqrt(N) sigma carrier
-    # against the full-stack MAD (found by the birdie audit, 2026-09-17).
+    """A channel covered by one member only must not be judged as an N-member
+    one."""
+    # Mask edges: members sit a fraction of a channel off the reference grid,
+    # so interpolation across their NaN runs leaves ONE member finite beside
+    # the mask.  A -3 sigma value there must not read as a -3*sqrt(N) sigma
+    # carrier against the full-stack MAD (found by the birdie audit,
+    # 2026-09-17).
     rng = np.random.default_rng(5)
     ref = 1.660e9 + np.arange(4000) * 1030.0
     axes, spec = [], []
@@ -543,7 +564,8 @@ def test_topocentric_stack_does_not_inflate_channels_with_partial_coverage():
     assert abs(z[2000]) < 5
 
 
-# scan quality -----------------------------------------------------------------
+# scan quality
+# -----------------------------------------------------------------
 
 from ohreduce.staged_flagging import bad_scans_by_delay, scan_delay_ratio
 
@@ -567,8 +589,8 @@ def test_delay_ratio_is_near_the_floor_for_noise_and_large_for_wander():
 
 
 def test_delay_ratio_barely_moves_for_a_bright_narrow_line():
-    """A bright narrow line in the core (|v| < 10 km/s) does not change the ratio
-    at all, because the core never enters the fit or the FFT."""
+    """A bright narrow line in the core (|v| < 10 km/s) does not change the
+    ratio at all, because the core never enters the fit or the FFT."""
     f = _if1_axis()
     y = np.random.default_rng(10).normal(0, 0.03, f.size)
     base = scan_delay_ratio(f, y, (R65, R67))
@@ -590,13 +612,15 @@ def test_bad_scans_by_delay_uses_an_absolute_threshold():
     ]
 
 
-# two-channel matched filter, cluster fill, global catalogue ----------------------
+# two-channel matched filter, cluster fill, global catalogue
+# ----------------------
 
 from ohreduce.staged_flagging import _cluster_fill, global_carrier_catalogue
 
 
 def test_stage4_catches_a_carrier_split_between_two_channels():
-    """A carrier split 5+5 sigma over two channels is missed by k=1, caught by k=2.
+    """A carrier split 5+5 sigma over two channels is missed by k=1, caught by
+    k=2.
 
     The flagged candidate row must be a two-channel (nchan == 2) one.
     """
@@ -617,7 +641,8 @@ def test_stage4_catches_a_carrier_split_between_two_channels():
 
 
 def test_two_channel_filter_still_keeps_a_real_line():
-    """The k=2 filter must not break the partner veto for a 3-channel real line."""
+    """The k=2 filter must not break the partner veto for a 3-channel real
+    line."""
     f, s = _if1_spectra()
     prot = _protect(f)
     idx = partner_line_index(f, (R65, R67), (-40.0, 40.0))
@@ -648,7 +673,8 @@ def test_cluster_fill_masks_a_dense_comb_whole_but_not_isolated_flags():
 
 
 def test_global_catalogue_needs_recurrence_or_a_stage5_stack():
-    """A frequency enters the catalogue if flagged in >= 2 sessions or by stage 5.
+    """A frequency enters the catalogue if flagged in >= 2 sessions or by stage
+    5.
 
     Rows: a pair 800 Hz apart from s01/s02 (recurs -> both members kept as
     separate entries), a stage-5 row (qualifies alone), a one-session row
@@ -712,20 +738,23 @@ def test_highpass_does_not_create_plateaus_beside_a_masked_run():
     assert np.isnan(hp[1900:1960]).all()
 
 
-# stage 6 -- targeted waterfall re-test of catalogued carriers ------------------
+# stage 6 -- targeted waterfall re-test of catalogued carriers
+# ------------------
 
 from ohreduce.staged_flagging import carrier_waterfall_flags
 
 
 def _wf6(ndump=120, nchan=2048, sigma=0.05, seed=11):
-    """Seeded [ndump, nchan] waterfall (cosine bandpass ~10 K + noise) and sigma."""
+    """Seeded [ndump, nchan] waterfall (cosine bandpass ~10 K + noise) and
+    sigma."""
     rng = np.random.default_rng(seed)
     bandpass = 10.0 + 2.0 * np.cos(np.linspace(0, 3, nchan))
     return bandpass[None, :] + rng.normal(0, sigma, (ndump, nchan)), sigma
 
 
 def test_waterfall_retest_excises_a_bursty_carrier_without_masking_the_channel():
-    """Bursty carrier: its 3 burst dumps are excised and the channel is kept."""
+    """Bursty carrier: its 3 burst dumps are excised and the channel is
+    kept."""
     wf, s = _wf6()
     wf[40:43, 900] += 8 * s  # 3 of 120 dumps
     dump, steady, z = carrier_waterfall_flags([wf], [900])
@@ -735,7 +764,8 @@ def test_waterfall_retest_excises_a_bursty_carrier_without_masking_the_channel()
 
 
 def test_waterfall_retest_masks_the_channel_for_a_steady_carrier():
-    """Weak steady carrier (1.5 sigma/dump): no bursts, channel masked as steady."""
+    """Weak steady carrier (1.5 sigma/dump): no bursts, channel masked as
+    steady."""
     wf, s = _wf6(seed=12)
     wf[:, 900] += 1.5 * s  # 1.5 sigma in EVERY dump (~16 sigma averaged)
     dump, steady, z = carrier_waterfall_flags([wf], [900])
@@ -744,7 +774,8 @@ def test_waterfall_retest_masks_the_channel_for_a_steady_carrier():
 
 
 def test_waterfall_retest_leaves_an_absent_carrier_alone():
-    """No carrier: not steady, |z| < 3, and only the ~0.3% false-positive dumps."""
+    """No carrier: not steady, |z| < 3, and only the ~0.3% false-positive
+    dumps."""
     wf, s = _wf6(seed=13)
     dump, steady, z = carrier_waterfall_flags([wf], [900])
     assert not steady[0] and abs(z[0]) < 3
@@ -765,7 +796,8 @@ def test_waterfall_retest_pools_scans_and_pols_for_the_steady_decision():
     assert steady[0] and z[0] > 5
 
 
-# optional diagnostic: higher moments over time --------------------------------
+# optional diagnostic: higher moments over time
+# --------------------------------
 
 from ohreduce.staged_flagging import waterfall_moment_flags
 
@@ -785,7 +817,8 @@ def test_moments_flag_sparse_bursts_that_stage2_misses():
 
 
 def test_moments_ignore_a_steady_carrier_and_a_steady_line():
-    """A steady offset changes only the mean, not skew/kurtosis: never flagged."""
+    """A steady offset changes only the mean, not skew/kurtosis: never
+    flagged."""
     wf, s = _wf6(seed=32)
     wf[:, 900] += 1.5 * s  # steady carrier
     wf[:, 1200:1260] += 0.3 * s  # steady broad line

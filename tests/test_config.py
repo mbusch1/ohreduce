@@ -49,7 +49,8 @@ def test_derived_paths(tmp_path):
 
 
 def test_ref_restfreq_uses_last_line(tmp_path):
-    """Every IF of a two-line window is velocity-referenced to its last line."""
+    """Every IF of a two-line window is velocity-referenced to its last
+    line."""
     # Setup: the shared OH main-line IF pair, 1667 listed last.
     cfg = make_cfg(
         tmp_path,

@@ -253,13 +253,15 @@ def test_surface_density_oh_hi_match_reference_csv(cfg):
     )
     ref = pd.read_csv(BASE / "Reduced" / "surface_density_vs_Rgal.csv")
     # Re-pinned 2026-11-27: columns.C_LINE corrected from 2.39e14 (tau_0*FWHM
-    # form) to 2.24e14 (integrated form, Liszt & Lucas 1996); the frozen reference CSV predates the
-    # fix, so its OH-H2 rows scale by 2.24/2.39 (HI rows are unchanged).
+    # form) to 2.24e14 (integrated form, Liszt & Lucas 1996); the frozen
+    # reference CSV predates the fix, so its OH-H2 rows scale by 2.24/2.39 (HI
+    # rows are unchanged).
     oh = ref["tracer"] == "OH-H2"
     for col in ("N_cm2", "Sigma_los_Msun_pc2", "Sigma_faceon_Msun_pc2"):
         ref.loc[oh, col] = ref.loc[oh, col] * (2.24e14 / 2.39e14)
     # Re-pinned 2026-12-17: channel_table now uses Tmb = Ta / 0.88 (Boothroyd
-    # et al. 2011) instead of Ta * 1.05, so the OH-H2 rows scale by (1/0.88)/1.05.
+    # et al. 2011) instead of Ta * 1.05, so the OH-H2 rows scale by
+    # (1/0.88)/1.05.
     for col in ("N_cm2", "Sigma_los_Msun_pc2", "Sigma_faceon_Msun_pc2"):
         ref.loc[oh, col] = ref.loc[oh, col] * ((1.0 / 0.88) / 1.05)
     # Compare tracer by tracer: same rows (positions/bins) and values.

@@ -1,11 +1,11 @@
-"""Cluster the staged-flagging carrier detections of every ohreduce project into
-carriers (topocentric), and write per-project + merged tables.
+"""Cluster the staged-flagging carrier detections of every ohreduce project
+into carriers (topocentric), and write per-project + merged tables.
 
 Input: each project's stage-4 candidate CSVs ({session}_carrier_candidates.csv,
 pass 1) and, where present, its stage-5 epoch-stack table.  Clustering is the
-same single-linkage rule as staged_flagging.global_carrier_catalogue
-(tol 1.5 kHz); a cluster is a carrier when it was flagged in >= 2 sessions or in
-an epoch stack (the pipeline's own stage-6 criterion).
+same single-linkage rule as staged_flagging.global_carrier_catalogue (tol 1.5
+kHz); a cluster is a carrier when it was flagged in >= 2 sessions or in an
+epoch stack (the pipeline's own stage-6 criterion).
 """
 
 import glob, re
@@ -39,7 +39,8 @@ def load(name, cfg):
     ):
         t = pd.read_csv(f)
         if len(t):
-            # sessions of different clouds (24B_320) share labels sNN: keep the dir
+            # sessions of different clouds (24B_320) share labels sNN: keep the
+            # dir
             tag = (
                 Path(f).parent.parent.name if "*" in str(cfg["cache"]) else ""
             )

@@ -1,19 +1,24 @@
-"""Spectra of ancillary (HI, CO, ...) cubes at the resolution of a single-dish beam.
+"""Spectra of ancillary (HI, CO, ...) cubes at the resolution of a single-dish
+beam.
 
     from ohreduce.analysis.beam import beam_spectrum, pixel_spectrum
     s = beam_spectrum("cloud_CO.fits", l_deg, b_deg, target_fwhm_arcmin=7.6)
     s.v_kms, s.T, s.coverage
 
-``beam_spectrum`` weights the cube with a circular Gaussian of FWHM sqrt(target^2 - cube_beam^2) centred on
-(l, b), so that the spectrum has the target resolution (e.g. the 7.6' GBT 18-cm beam).  If the cube beam is
-already as large as the target (e.g. GBT HI, 9.5'), no further smoothing is applied: the cube is bilinearly
-interpolated at (l, b) and ``kernel_arcmin`` is 0.  ``coverage`` is the in-cube kernel weight over the
-analytic total (1 for interpolation); the part of the kernel outside the cube or on blank (NaN) pixels is
-excluded from the normalisation, i.e. the spectrum is the weighted mean of the available pixels.
+``beam_spectrum`` weights the cube with a circular Gaussian of FWHM
+sqrt(target^2 - cube_beam^2) centred on (l, b), so that the spectrum has the
+target resolution (e.g. the 7.6' GBT 18-cm beam).  If the cube beam is already
+as large as the target (e.g. GBT HI, 9.5'), no further smoothing is applied:
+the cube is bilinearly interpolated at (l, b) and ``kernel_arcmin`` is 0.
+``coverage`` is the in-cube kernel weight over the analytic total (1 for
+interpolation); the part of the kernel outside the cube or on blank (NaN)
+pixels is excluded from the normalisation, i.e. the spectrum is the weighted
+mean of the available pixels.
 
-Any celestial WCS (CAR, GLS, ...; RA/Dec or GLON/GLAT) is handled through astropy; offsets and pixel areas are
-measured in the tangent plane at (l, b), so oblique projections are exact.  The spectral axis must be linear
-(VRAD etc.); CUNIT3 defaults to m/s.  Output velocities in km/s.
+Any celestial WCS (CAR, GLS, ...; RA/Dec or GLON/GLAT) is handled through
+astropy; offsets and pixel areas are measured in the tangent plane at (l, b),
+so oblique projections are exact.  The spectral axis must be linear (VRAD
+etc.); CUNIT3 defaults to m/s.  Output velocities in km/s.
 """
 
 from dataclasses import dataclass
@@ -71,10 +76,12 @@ def _target(h, l_deg, b_deg):
 
 
 def _offsets(w, tgt, ny, nx):
-    """Tangent-plane offsets (arcmin) of every pixel centre from tgt, shape (ny, nx) each."""
+    """Tangent-plane offsets (arcmin) of every pixel centre from tgt, shape
+    (ny, nx) each."""
     yy, xx = np.mgrid[:ny, :nx]
     sky = w.pixel_to_world(xx, yy)
-    # offset frame centred on tgt (not spherical_offsets_to, which rejects e.g. FK5 equinox attributes)
+    # offset frame centred on tgt (not spherical_offsets_to, which rejects e.g.
+    # FK5 equinox attributes)
     off = sky.transform_to(tgt.skyoffset_frame())
     return off.lon.to_value("arcmin"), off.lat.to_value("arcmin")
 
@@ -85,7 +92,8 @@ def _center_offset(w, tgt, ny, nx):
 
 
 def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
-    """Spectrum of cube ``path`` at Galactic (l_deg, b_deg) with the target beam; see module docstring."""
+    """Spectrum of cube ``path`` at Galactic (l_deg, b_deg) with the target
+    beam; see module docstring."""
     h, d = _read(path)
     v = _velocity_kms(h)
     nz, ny, nx = d.shape
@@ -128,7 +136,8 @@ def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
         return BeamSpectrum(v, T, 1.0, 0.0, cube_beam, obj, off)
     kernel = float(np.sqrt(target_fwhm_arcmin**2 - cube_beam**2))
     dx, dy = _offsets(w, tgt, ny, nx)
-    # pixel solid angle (arcmin^2) from the Jacobian of the tangent-plane offsets
+    # pixel solid angle (arcmin^2) from the Jacobian of the tangent-plane
+    # offsets
     dxi, dxj = np.gradient(dx)
     dyi, dyj = np.gradient(dy)
     area = np.abs(dxj * dyi - dxi * dyj)
@@ -145,7 +154,8 @@ def beam_spectrum(path, l_deg, b_deg, target_fwhm_arcmin=7.6):
 
 
 def pixel_spectrum(path, l_deg, b_deg):
-    """(v_kms, T) of the cube pixel nearest to Galactic (l_deg, b_deg), at the cube's native resolution."""
+    """(v_kms, T) of the cube pixel nearest to Galactic (l_deg, b_deg), at the
+    cube's native resolution."""
     h, d = _read(path)
     w, tgt = _target(h, l_deg, b_deg)
     x, y = (int(round(float(q))) for q in w.world_to_pixel(tgt))

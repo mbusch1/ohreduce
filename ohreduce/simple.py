@@ -92,7 +92,8 @@ SESSION_KURT_DEFAULTS = dict(
     comb_fill="interp",
     catalogue=(),
 )
-#: simple_flagging defaults: all three cleaners on, Tsys cut 30 K (reduceM33.pro).
+#: simple_flagging defaults: all three cleaners on, Tsys cut 30 K
+#: (reduceM33.pro).
 SIMPLE_DEFAULTS = dict(
     sumthreshold={}, kurtosis={}, session_kurtosis={}, tsys_max=30.0
 )
@@ -162,7 +163,8 @@ def robust_sigma(r, mask):
 
 
 def _interpol_extrap(xc, yc, x):
-    """Linear interpolation that extrapolates beyond the end points (IDL INTERPOL)."""
+    """Linear interpolation that extrapolates beyond the end points (IDL
+    INTERPOL)."""
     y = np.interp(x, xc, yc)
     if xc.size >= 2:
         lo, hi = x < xc[0], x > xc[-1]
@@ -740,14 +742,15 @@ def session_kurtosis_inplace(
     on the SESSION-averaged raw spectrum, then interpolation in every record.
 
     Per switching state, every record of ``scans`` (one IF, pol, feed) is
-    averaged on the topocentric grid of the state's first record (each
-    record shifted by a whole number of channels, so a carrier at a fixed
-    sky frequency stays in one channel despite Doppler tracking).
+    averaged on the topocentric grid of the state's first record (each record
+    shifted by a whole number of channels, so a carrier at a fixed sky
+    frequency stays in one channel despite Doppler tracking).
     :func:`kurtosis_bad` on that average minus its running median over the
-    kurtosis window (the bandpass, which averaging does not shrink; ``kparams``, protected
-    ``protect_hz`` as for the per-dump test) gives bad sky frequencies; the
-    union over both states is interpolated in EVERY record, each through its
-    own frequency axis, so a carrier is removed in both switching phases.
+    kurtosis window (the bandpass, which averaging does not shrink;
+    ``kparams``, protected ``protect_hz`` as for the per-dump test) gives bad
+    sky frequencies; the union over both states is interpolated in EVERY
+    record, each through its own frequency axis, so a carrier is removed in
+    both switching phases.
 
     Wide in-window carrier combs (:func:`wide_clusters`, ``wide`` /
     ``max_gap``) are returned as topocentric (lo, hi) ranges for the caller
@@ -825,7 +828,8 @@ def session_kurtosis_inplace(
                 if ref is None:
                     ref = (crval[r], cdelt[r], crpix[r])
                     f_ref = ref[0] + (ch + 1 - ref[2]) * ref[1]
-                # channel of this record holding the reference channel 0's sky frequency
+                # channel of this record holding the reference channel 0's sky
+                # frequency
                 off = int(
                     np.rint((f_ref[0] - crval[r]) / cdelt[r] + crpix[r] - 1)
                 )
@@ -863,7 +867,8 @@ def session_kurtosis_inplace(
                 catm |= np.abs(f_ref - c0) <= h
             bad |= catm  # interpolate catalogue carriers
             if kp.get("wide") is not None and protect is not None:
-                # catalogue comb inside a protected range: mask where active here
+                # catalogue comb inside a protected range: mask where active
+                # here
                 spans += [
                     (lo, hi)
                     for lo, hi in wide_clusters(
@@ -1067,8 +1072,8 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
             ta = sb2.timeaverage(weights="tsys")
             n_comb = 0
             if wide_hz:
-                # in-window carrier combs: replace in this session's average, on
-                # the topocentric axis (before set_frame), with fold ghosts
+                # in-window carrier combs: replace in this session's average,
+                # on the topocentric axis (before set_frame), with fold ghosts
                 from .calibrate import (
                     _nan_fill_masked,
                     fs_throw_hz,

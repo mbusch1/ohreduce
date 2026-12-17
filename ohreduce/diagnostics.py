@@ -18,7 +18,8 @@ Usage::
     df = diagnostics.baseline_study(cfg, positions=["108+1", "148+3"])
     Path("figures").mkdir(exist_ok=True)
     fig = diagnostics.plot_baseline_study(df, save_prefix="figures")
-    # needs the "plot" extra (matplotlib); writes figures/baseline_order_study.png
+    # needs the "plot" extra (matplotlib); writes
+    figures/baseline_order_study.png
 
 Injection parameters are arguments (``inj_amp_k``, ``inj_fwhm``,
 ``inj_v0``, ``w_win``) for projects whose science line differs.

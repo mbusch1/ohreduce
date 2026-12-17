@@ -162,12 +162,13 @@ def channel_table(
     per channel (columns name, l, b, v_kms, Ta_K, R_kpc, d_kpc,
     dNoh_cm2, dNH2_cm2, dv, Tc_K).
 
-    ``eta_mb`` is the main-beam efficiency itself (default 0.88, Boothroyd
-    et al. 2011); Ta is DIVIDED by it.  Until 2026-12-17 this argument was a
-    multiplier (default 1.05 ~ 1/0.95); a value > 1 is that old convention
-    and raises ValueError.  Gotchas (review finding D-R3): Tex/(Tex - Tc) blows up or flips
-    sign if Tc >= Tex (inner-Galaxy plane).  Positive-velocity channels in
-    the second quadrant get R < R0 and d_kpc = NaN (no physical distance).
+    ``eta_mb`` is the main-beam efficiency itself (default 0.88, Boothroyd et
+    al. 2011); Ta is DIVIDED by it.  Until 2026-12-17 this argument was a
+    multiplier (default 1.05 ~ 1/0.95); a value > 1 is that old convention and
+    raises ValueError.  Gotchas (review finding D-R3): Tex/(Tex - Tc) blows up
+    or flips sign if Tc >= Tex (inner-Galaxy plane).  Positive-velocity
+    channels in the second quadrant get R < R0 and d_kpc = NaN (no physical
+    distance).
     """
     if not 0.0 < eta_mb <= 1.0:
         raise ValueError(

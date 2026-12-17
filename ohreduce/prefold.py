@@ -1,15 +1,14 @@
-"""Pre-fold ghost recovery for frequency-switched data (opt-in staged stage "prefold").
+"""Pre-fold ghost recovery for frequency-switched data (opt-in staged stage
+"prefold").
 
-Why
----
-In a folded frequency-switched spectrum a carrier at topocentric sky frequency F
-shows up positive at F and as a negative fold ghost at F - D and F + D (D = the
-throw, reference minus signal sky frequency).  The staged flagger masks all
-three in the session average.  But a ghost comes from ONE of the two halves
-that the fold averages; the other half is clean there.  Masking the ghost
-channel throws away a clean half-spectrum.  In AGBT25A_129 IF1 the ghosts of
-the 1662.0-1664.2 MHz comb fall inside the OH 1665/1667 window, and this costs
-up to ~170 window channels per session spectrum.
+Why --- In a folded frequency-switched spectrum a carrier at topocentric sky
+frequency F shows up positive at F and as a negative fold ghost at F - D and F
++ D (D = the throw, reference minus signal sky frequency).  The staged flagger
+masks all three in the session average.  But a ghost comes from ONE of the two
+halves that the fold averages; the other half is clean there.  Masking the
+ghost channel throws away a clean half-spectrum.  In AGBT25A_129 IF1 the ghosts
+of the 1662.0-1664.2 MHz comb fall inside the OH 1665/1667 window, and this
+costs up to ~170 window channels per session spectrum.
 
 What
 ----
@@ -75,18 +74,20 @@ def channel_at(f, target):
 
 
 def ref_half_mask(mask_fold, f, throw_hz):
-    """Mask for the reference half ``yr`` on its own labels g, from a mask set on
-    FOLDED labels: ``yr`` at label g enters the fold at label g + D, so it is
-    masked where the fold is masked at g + D (both straddling channels, since D
-    is a fractional number of channels).  Labels whose g + D falls off the band
-    are masked (they never enter the fold).  Works on (nchan,) or (ndump, nchan).
+    """Mask for the reference half ``yr`` on its own labels g, from a mask set
+    on FOLDED labels: ``yr`` at label g enters the fold at label g + D, so it
+    is masked where the fold is masked at g + D (both straddling channels,
+    since D is a fractional number of channels).  Labels whose g + D falls off
+    the band are masked (they never enter the fold).  Works on (nchan,) or
+    (ndump, nchan).
     """
     m = np.asarray(mask_fold, bool)
     f = np.asarray(f, float)
     df = float(f[1] - f[0])
     x = (np.arange(f.size) * df + throw_hz) / df  # fractional index of g + D
     lo = np.floor(x).astype(int)
-    # straddling channels: masked if EITHER neighbour is masked; off-band masked
+    # straddling channels: masked if EITHER neighbour is masked; off-band
+    # masked
     res = np.zeros(m.shape, bool)
     for k in (lo, lo + 1):
         ok = (k >= 0) & (k < f.size)
@@ -102,7 +103,8 @@ def fold_halves(ys, yr, f, throw_hz):
     o = np.argsort(f)
     yr = np.asarray(yr, float)
     b = np.interp(f, f[o] + throw_hz, yr[o], left=np.nan, right=np.nan)
-    # np.interp ignores NaN neighbours' NaN-ness only partly: propagate explicitly
+    # np.interp ignores NaN neighbours' NaN-ness only partly: propagate
+    # explicitly
     nanr = (~np.isfinite(yr)).astype(float)
     bn = np.interp(f, f[o] + throw_hz, nanr[o], left=1.0, right=1.0)
     b[bn > 0] = np.nan
@@ -114,13 +116,13 @@ def ghost_only_channels(
 ):
     """Which union channels are pure fold ghosts, and which half is clean.
 
-    ``z_by_pol``: list of high-passed significance spectra (folded, per pol).
-    A union channel c qualifies when a positive carrier (z > ``nsigma`` in any
-    pol, within +-``reach`` channels) sits one throw away on exactly one side, c itself is not positive
-    (z < ``maxpos`` in every pol), and c is not in ``exclude`` (channels masked
-    for another reason).  Returns ``(use_a, use_b)`` bool arrays: use_a where
-    the carrier is at c - D (b is contaminated, a is clean), use_b where it is
-    at c + D.
+    ``z_by_pol``: list of high-passed significance spectra (folded, per pol). A
+    union channel c qualifies when a positive carrier (z > ``nsigma`` in any
+    pol, within +-``reach`` channels) sits one throw away on exactly one side,
+    c itself is not positive (z < ``maxpos`` in every pol), and c is not in
+    ``exclude`` (channels masked for another reason).  Returns
+    ``(use_a, use_b)`` bool arrays: use_a where the carrier is at c - D (b is
+    contaminated, a is clean), use_b where it is at c + D.
     """
     f = np.asarray(f, float)
     union = np.asarray(union, bool)

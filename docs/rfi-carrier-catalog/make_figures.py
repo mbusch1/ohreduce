@@ -1,6 +1,6 @@
-"""Figures for the RFI carrier catalogue: one figure per observed frequency range,
-one row per project; carriers as stems (height = fraction of that project's
-sessions in which they were flagged), known emitter bands shaded."""
+"""Figures for the RFI carrier catalogue: one figure per observed frequency
+range, one row per project; carriers as stems (height = fraction of that
+project's sessions in which they were flagged), known emitter bands shaded."""
 
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib

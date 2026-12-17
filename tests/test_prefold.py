@@ -1,4 +1,5 @@
-"""ohreduce.prefold: ghost-only channel recovery on a synthetic fsw spectrum."""
+"""ohreduce.prefold: ghost-only channel recovery on a synthetic fsw
+spectrum."""
 
 import numpy as np
 import pandas as pd

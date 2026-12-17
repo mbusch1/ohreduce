@@ -80,7 +80,8 @@ def test_ridge_reduces_to_ols_at_zero():
         if np.ndim(c_ridge) == 1
         else None
     )
-    # 2-D (or other) coefficients: fail with a clear message, not a later error.
+    # 2-D (or other) coefficients: fail with a clear message, not a later
+    # error.
     if yr is None:
         raise AssertionError("ridge_polyfit must return 1-D coefficients")
     yo = np.polynomial.polynomial.polyval(xv, c_ols)
@@ -89,7 +90,8 @@ def test_ridge_reduces_to_ols_at_zero():
 
 
 def test_ridge_protects_high_order_recovery():
-    """At order 8, ridge (lam=1e-2) recovers the signal closer to 1 than OLS."""
+    """At order 8, ridge (lam=1e-2) recovers the signal closer to 1 than
+    OLS."""
     # Measured against the verbatim-extracted robust_baseline: at order 8
     # the unregularised OLS fit is unstable enough to *overshoot* the true
     # signal (recovered_fraction(8, 0.0) == 1.185282); the ridge penalty

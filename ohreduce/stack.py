@@ -48,7 +48,8 @@ from .products import read_post
 
 
 def rrl_lines(cfg, element="C", greek="a"):
-    """RRL line keys of ``element`` (e.g. "C156a") in ``cfg.windows``, sorted by n.
+    """RRL line keys of ``element`` (e.g. "C156a") in ``cfg.windows``, sorted
+    by n.
 
     Keys follow ``ohreduce.rrl.line_key``: element, n, greek letter.  "H" does
     not match "He" lines.

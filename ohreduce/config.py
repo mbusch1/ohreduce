@@ -189,7 +189,8 @@ class ProjectConfig:
     # global_carriers_hz), and writes a ``*.topo.npy`` sidecar next to each
     # pickle for the later passes (stage 5, apply_recurring_carriers).
     staged_flagging: bool = False
-    # Simple stage-1 cleaning (ohreduce.simple; port of the GBTIDL reduceM33.pro):
+    # Simple stage-1 cleaning (ohreduce.simple; port of the GBTIDL
+    # reduceM33.pro):
     # None = off (default).  A dict switches it on, e.g. {} for the defaults
     # {"sumthreshold": {...}, "kurtosis": {...}, "tsys_max": 30.0}; a cleaner
     # set to None is skipped.  Bad channels are interpolated, not masked.
@@ -272,7 +273,8 @@ class ProjectConfig:
         for wname, w in self.windows.items():
             # Check each line this window names.
             for line in w["lines"]:
-                # Missing rest frequency: fail at construction, naming window and line.
+                # Missing rest frequency: fail at construction, naming window
+                # and line.
                 if line not in self.restfreqs:
                     raise ValueError(
                         f"window {wname}: line {line} has no entry in restfreqs"
@@ -411,7 +413,8 @@ class ProjectConfig:
         raise KeyError(f"line {line} not in any window")
 
     def line_protect_kms(self, window: str, line: str) -> tuple:
-        """Protected range (vlo, vhi) [km/s] of ``line`` in its own velocity frame.
+        """Protected range (vlo, vhi) [km/s] of ``line`` in its own velocity
+        frame.
 
         The window's ``"protect_kms"`` entry for that line, else the global
         ``protect_kms``.
@@ -434,7 +437,8 @@ class ProjectConfig:
         ``v_axis = c (1 - f_X (1 - v/c) / f_axis)`` (exact, linear in v).
         """
         w = self.windows[window]
-        # No per-line ranges and no ghosts: the single global window, unchanged.
+        # No per-line ranges and no ghosts: the single global window,
+        # unchanged.
         if "protect_kms" not in w and not w.get("protect_ghosts"):
             return self.protect_kms
         axis = line if line is not None else w["lines"][-1]

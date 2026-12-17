@@ -1,4 +1,5 @@
-"""cfg.exclude_sessions: (session, position) pairs left out of every combine."""
+"""cfg.exclude_sessions: (session, position) pairs left out of every
+combine."""
 
 import pickle
 from types import SimpleNamespace

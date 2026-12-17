@@ -1,14 +1,13 @@
 """Review tests for calibrate.py and config.py (no data tree needed).
 
 Fast unit tests with synthetic arrays and small fakes standing in for dysh
-objects.  They cover helpers that had no direct test before (config
-validation edges and derived paths, the stage-1 statistics, topocentric
-masks and fsw throw, cache naming, source/scan discovery, NaN-filling,
-the stage-6 line guard, and the cache-level passes) and pin the defects
-found in an internal code review (2026-10-15) as ``xfail(strict=True)``: each of those
-tests describes the CORRECT behavior and starts passing once the bug is
-fixed, at which point strict mode makes the suite fail until the xfail
-marker is removed.
+objects.  They cover helpers that had no direct test before (config validation
+edges and derived paths, the stage-1 statistics, topocentric masks and fsw
+throw, cache naming, source/scan discovery, NaN-filling, the stage-6 line
+guard, and the cache-level passes) and pin the defects found in an internal
+code review (2026-10-15) as ``xfail(strict=True)``: each of those tests
+describes the CORRECT behavior and starts passing once the bug is fixed, at
+which point strict mode makes the suite fail until the xfail marker is removed.
 """
 
 import pickle

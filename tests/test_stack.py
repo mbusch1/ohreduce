@@ -156,7 +156,8 @@ def test_line_integral_and_empirical_error():
     assert err == pytest.approx(0.002 * np.sqrt(21), rel=0.35)
 
 
-# -- jackknifes ------------------------------------------------------------------
+# -- jackknifes
+# ------------------------------------------------------------------
 
 
 def test_jackknife_n_flags_one_rfi_line(tmp_path):

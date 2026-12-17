@@ -95,7 +95,8 @@ def test_survey_writes_per_line_csv(tmp_path):
 
 
 def test_baseline_study_line_argument_uses_protect_ranges(tmp_path):
-    """A bright H line at +150 km/s on the C axis stays out of the off-line rms."""
+    """A bright H line at +150 km/s on the C axis stays out of the off-line
+    rms."""
     cfg = rrl_cfg(tmp_path)
     write_pre(cfg, "p1", "C156a", y_of_v=lambda v: gauss(v, 0.05, 150.0, 25.0))
     df = diagnostics.baseline_study(

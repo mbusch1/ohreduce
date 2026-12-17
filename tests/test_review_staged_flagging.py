@@ -44,7 +44,8 @@ R65, R67 = 1665.402e6, 1667.359e6
 
 
 def _noise_wf(ndump=120, nchan=1024, sigma=0.05, seed=0):
-    """Seeded [ndump, nchan] waterfall: smooth ~10 K bandpass plus white noise."""
+    """Seeded [ndump, nchan] waterfall: smooth ~10 K bandpass plus white
+    noise."""
     rng = np.random.default_rng(seed)
     bandpass = 10.0 + np.cos(np.linspace(0, 3, nchan))
     return bandpass[None, :] + rng.normal(0, sigma, (ndump, nchan))
@@ -121,11 +122,13 @@ def test_dagostino_skew_z_matches_scipy_skewtest():
 
 
 def test_anscombe_kurt_z_matches_scipy_kurtosistest():
-    """_anscombe_kurt_z (Pearson b2 input) reproduces scipy.stats.kurtosistest."""
+    """_anscombe_kurt_z (Pearson b2 input) reproduces
+    scipy.stats.kurtosistest."""
     rng = np.random.default_rng(6)
     # Small, medium and large n, as in the skew test above.
     for n in (25, 120, 600):
-        # One heavy-tailed (Student t, 3 dof) and one Gaussian sample at each n.
+        # One heavy-tailed (Student t, 3 dof) and one Gaussian sample at each
+        # n.
         for x in (rng.standard_t(3, size=n), rng.normal(size=n)):
             b2 = stats.kurtosis(x, fisher=False)  # Pearson, ~3 for a Gaussian
             assert np.isclose(
@@ -142,7 +145,8 @@ def test_anscombe_kurt_z_matches_scipy_kurtosistest():
 
 
 def test_dump_column_z_is_per_dump_significance_and_skips_dead_dumps():
-    """_dump_column_z returns z ~ amplitude/sigma per dump; a mostly-NaN dump is NaN.
+    """_dump_column_z returns z ~ amplitude/sigma per dump; a mostly-NaN dump
+    is NaN.
 
     The high pass is spectral, so a steady 2-sigma offset at the column is
     still measured as ~2 in every dump (a temporal high pass would erase it).
@@ -237,7 +241,8 @@ def test_masked_weighted_average_ignores_nan_cells_even_unmasked():
 
 
 def test_review_weighted_average_nan_weight():
-    """One dump with a NaN weight (e.g. TSYS NaN) should not blank the average."""
+    """One dump with a NaN weight (e.g. TSYS NaN) should not blank the
+    average."""
     # Four constant dumps; the first has an undefined weight.
     a = np.ones((4, 5))
     w = np.array([np.nan, 1.0, 1.0, 1.0])
@@ -317,8 +322,8 @@ def test_cluster_fill_edges():
 
 
 def test_is_fold_image_needs_both_ghost_and_parent():
-    """_is_fold_image is True only with BOTH a negative ghost beside the feature
-    and a stronger (or masked) parent one throw away."""
+    """_is_fold_image is True only with BOTH a negative ghost beside the
+    feature and a stronger (or masked) parent one throw away."""
     # 1 kHz channels; feature at 500, throw 200 channels.
     n, df = 1000, 1e3
     f = np.arange(n) * df
@@ -439,7 +444,8 @@ def test_recurring_carriers_need_min_sessions():
 
 
 def test_review_empty_candidate_tables_with_columns_are_fine():
-    """Empty tables, with or without the expected columns, return ((), empty frame).
+    """Empty tables, with or without the expected columns, return ((), empty
+    frame).
 
     A bare ``pd.DataFrame()`` used to raise (review nit A-N4).
     """
@@ -480,7 +486,8 @@ def test_global_catalogue_snaps_duplicates_to_one_entry():
 
 
 def test_epoch_groups_boundary_and_empty():
-    """A group spans up to 2*tol from its first member, inclusive; empty -> []."""
+    """A group spans up to 2*tol from its first member, inclusive; empty ->
+    []."""
     g = epoch_groups({"a": 0.0, "b": 2.0, "c": 2.01}, tol_kms=1.0)
     assert g == [["a", "b"], ["c"]]
     assert epoch_groups({}) == []
@@ -493,8 +500,8 @@ def test_review_epoch_groups_nan_shift():
 
 
 def test_topocentric_stack_no_usable_member_is_all_nan():
-    """Members without a usable sigma (constant spectra) leave an all-NaN stack;
-    a reference channel outside every member's band is NaN."""
+    """Members without a usable sigma (constant spectra) leave an all-NaN
+    stack; a reference channel outside every member's band is NaN."""
     ref = 1.66e9 + np.arange(500) * 1000.0
     flat = topocentric_stack(ref, [ref], [np.ones(500)])
     assert np.isnan(flat).all()
@@ -515,7 +522,8 @@ def test_review_partner_index_keeps_in_band_partners():
     The axis covers the whole 1667 window but only the high-frequency part of
     the 1665 window: channels whose partner is in band keep it, the rest -1.
     """
-    # 1665 window (+-40 km/s) is 1665.18-1665.62 MHz; start the band at 1665.40.
+    # 1665 window (+-40 km/s) is 1665.18-1665.62 MHz; start the band at
+    # 1665.40.
     f = 1665.40e6 + np.arange(2200) * 1030.0
     idx = partner_line_index(f, (R65, R67), (-40.0, 40.0))
     v67 = 299792.458 * (R67 - f) / R67

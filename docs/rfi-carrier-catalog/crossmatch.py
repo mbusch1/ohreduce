@@ -28,7 +28,8 @@ OH = {
 }
 C_KMS = 299792.458
 
-# Known emitters: (lo, hi MHz, name, direction, ref key).  Topocentric sky frequency.
+# Known emitters: (lo, hi MHz, name, direction, ref key).  Topocentric sky
+# frequency.
 KNOWN = [
     (
         1602.0,
@@ -97,9 +98,9 @@ KNOWN = [
         "langston",
     ),
 ]
-# Protected / passive radio-astronomy bands (context: anything here is a violation or internal).
-# Topocentric sky coverage (common range over sessions, MHz) of each project's IFs,
-# from the .topo.npy sidecars of the caches.
+# Protected / passive radio-astronomy bands (context: anything here is a
+# violation or internal). Topocentric sky coverage (common range over sessions,
+# MHz) of each project's IFs, from the .topo.npy sidecars of the caches.
 COVERAGE = {
     ("AGBT25A_129", 0): (1607.034, 1623.774),
     ("AGBT25A_129", 1): (1656.076, 1672.817),
@@ -158,7 +159,8 @@ def main():
         for off in (THROW_MHZ, -THROW_MHZ):
             j = pair_test(f, z, off, lo, hi)
             n_real += int(sum(1 for i in np.flatnonzero(j >= 0) if z[i] < 0))
-        # chance: same test at offsets 3.5-4.5 MHz excluding +-20 kHz of the throw
+        # chance: same test at offsets 3.5-4.5 MHz excluding +-20 kHz of the
+        # throw
         offs = [
             o for o in np.arange(3.5, 4.5, 0.01) if abs(o - THROW_MHZ) > 0.02
         ]
@@ -168,7 +170,8 @@ def main():
             for sgn in (1, -1):
                 j = pair_test(f, z, sgn * o, lo, hi)
                 k = np.flatnonzero(j >= 0)
-                # count the negative member of each pair once, as for the real test
+                # count the negative member of each pair once, as for the real
+                # test
                 for i in k:
                     hit[i if z[i] < 0 else j[i]] = True
             nn.append(hit.sum())

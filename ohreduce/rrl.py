@@ -33,7 +33,8 @@ C_KMS = 299792.458
 # Atomic masses [amu] of the atoms whose RRLs are tabulated here (AME 2016).
 ATOMIC_MASS_AMU = {"H": 1.00782503207, "He": 4.00260325413, "C": 12.0}
 
-# Reduced-mass Rydberg frequency [Hz] per element: ion core = atom - 1 electron.
+# Reduced-mass Rydberg frequency [Hz] per element: ion core = atom - 1
+# electron.
 RYDBERG_HZ = {
     el: R_INF_HZ / (1.0 + M_E_AMU / (m - M_E_AMU))
     for el, m in ATOMIC_MASS_AMU.items()
@@ -44,7 +45,8 @@ GREEK = {1: "a", 2: "b", 3: "g", 4: "d"}
 
 
 def rrl_freq(n, element="C", dn=1):
-    """Rest frequency [Hz] of the (n + dn) -> n recombination line of ``element``.
+    """Rest frequency [Hz] of the (n + dn) -> n recombination line of
+    ``element``.
 
     ``element`` is one of "H", "He", "C"; ``dn`` = 1 (alpha), 2 (beta), ...
     ``n`` may be an int or an array.  Raises ValueError for another element.
@@ -59,7 +61,8 @@ def rrl_freq(n, element="C", dn=1):
 
 
 def line_key(n, element="C", dn=1):
-    """Line name used in ``ProjectConfig.restfreqs``, e.g. ``line_key(156) == "C156a"``."""
+    """Line name used in ``ProjectConfig.restfreqs``, e.g.
+    ``line_key(156) == "C156a"``."""
     return f"{element}{int(n)}{GREEK[dn]}"
 
 
@@ -76,7 +79,8 @@ def rrl_restfreqs(ns, elements=("H", "He", "C"), dn=1):
 
 
 def velocity_offset_kms(element, ref="C"):
-    """Radio velocity [km/s] at which ``element``'s line appears on ``ref``'s axis.
+    """Radio velocity [km/s] at which ``element``'s line appears on ``ref``'s
+    axis.
 
     For gas at radio velocity v, the ``element`` line of the same n and dn
     appears at ``v * f_el/f_ref + offset`` on the ``ref`` velocity axis, with

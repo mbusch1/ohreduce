@@ -28,7 +28,8 @@ def _spectrum_with_inside_ghost():
 
 
 def test_negative_ghost_inside_protect_not_flagged_by_default():
-    """Default policy: nothing inside the window is flagged, ghosts included."""
+    """Default policy: nothing inside the window is flagged, ghosts
+    included."""
     v, y, ghost = _spectrum_with_inside_ghost()
     mask = flag_rfi_velocity(v, y, (-130.0, 25.0))
     assert not mask[ghost].any()

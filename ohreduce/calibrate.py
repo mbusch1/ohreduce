@@ -102,7 +102,8 @@ from .baseline import mad_sigma, velocity_kms, window_channel_index
 
 
 def _is_outlier_high(x, nsigma):
-    """One-sided robust outlier test: ``x > median(x) + nsigma * MAD-sigma(x)``.
+    """One-sided robust outlier test:
+    ``x > median(x) + nsigma * MAD-sigma(x)``.
 
     ``x`` is a 1-D array of per-dump statistics (e.g. each dump's rms).
     Only HIGH outliers are flagged -- RFI adds power, it never removes it.
@@ -250,7 +251,8 @@ def _scan_waterfall(so, max_int=128):
         if y.size and np.any(np.isfinite(y)):
             spectra.append(y)
             intnums.append(i)
-            # Keep the first good dump as the axis template (still topocentric).
+            # Keep the first good dump as the axis template (still
+            # topocentric).
             if ref is None:
                 ref = sp
     # Every dump unreadable or all-NaN: tell the caller there is no waterfall.
@@ -432,7 +434,8 @@ def _sources_scans(sdf, source_filter=None):
     out = {}
     # Collapse rows to the unique scan numbers of each selected object.
     for src in np.unique(obj):
-        # Calibrators, pointing and focus objects fail the predicate: skip them.
+        # Calibrators, pointing and focus objects fail the predicate: skip
+        # them.
         if not source_filter(src):
             continue
         out[src] = [int(s) for s in sorted(np.unique(scans[obj == src]))]
@@ -469,7 +472,8 @@ def _line_guard(
     veto_nsigma=3.0,
     hp_size=41,
 ):
-    """Channels of ``cols`` that a REAL line occupies, and so must not be masked.
+    """Channels of ``cols`` that a REAL line occupies, and so must not be
+    masked.
 
     A catalogued carrier frequency can drift onto a science velocity in some
     session (38+45's OH lines sit 1-2 km/s from the 1665.614 and 1667.555 MHz
@@ -541,7 +545,8 @@ def _line_guard(
         for z in zs:
             own = z[max(c - w, 0) : c + w + 1]
             oth = z[max(j - w, 0) : j + w + 1]
-            # Same-sign signal at BOTH main lines: a real OH line, so lift the mask.
+            # Same-sign signal at BOTH main lines: a real OH line, so lift the
+            # mask.
             if (own.max() >= veto_nsigma and oth.max() >= veto_nsigma) or (
                 own.min() <= -veto_nsigma and oth.min() <= -veto_nsigma
             ):
@@ -582,7 +587,8 @@ def _nan_fill_masked(spec, extra_mask=None):
 
 
 def _protect_mask_topo(cfg, spec, ifnum):
-    """Channels inside protect_kms of ANY line in this IF, from a topocentric Spectrum.
+    """Channels inside protect_kms of ANY line in this IF, from a topocentric
+    Spectrum.
 
     ``spec`` is one integration still on its topocentric axis (it is not
     modified: ``with_frame`` returns a copy).  The protected velocity window
@@ -596,7 +602,8 @@ def _protect_mask_topo(cfg, spec, ifnum):
 
 
 def _line_protect_mask(cfg, f_lsr, ifnum):
-    """Channels of an LSRK frequency axis [Hz] inside ANY line's protected range.
+    """Channels of an LSRK frequency axis [Hz] inside ANY line's protected
+    range.
 
     Every line of every window containing ``ifnum`` is protected in its own
     radio-velocity frame, with its own range (``cfg.line_protect_kms``: the
@@ -870,7 +877,8 @@ def _reduce_staged(
             n_mom = int(chans.sum())
             # Excise only the burst cells (not the channel) of each scan.
             if excise:
-                # kept and cell_masks share scan order; OR each scan's burst cells in.
+                # kept and cell_masks share scan order; OR each scan's burst
+                # cells in.
                 for (so, _), cm in zip(kept, mom["cell_masks"]):
                     so.calibrated.mask = np.ma.getmaskarray(so.calibrated) | cm
                     n_mom_cells += int(cm.sum())
@@ -878,7 +886,8 @@ def _reduce_staged(
                         cap_scans[id(so)]["moments"] = cm.copy()
             # One CSV row per flagged channel, for the session report.
             if n_mom and f_topo is not None:
-                # Record each moment-flagged channel at its topocentric frequency.
+                # Record each moment-flagged channel at its topocentric
+                # frequency.
                 for c in np.flatnonzero(chans):
                     moment_rows.append(
                         dict(
@@ -963,7 +972,8 @@ def _reduce_staged(
             for p, sb in blocks.items():
                 # Each scan of this pol's block.
                 for so in sb:
-                    # Same >= 4 dump filter as stages 1-2, so short scans stay out.
+                    # Same >= 4 dump filter as stages 1-2, so short scans stay
+                    # out.
                     if so.calibrated is not None and len(so.calibrated) >= 4:
                         wfs.append(
                             np.ma.filled(
@@ -1076,7 +1086,8 @@ def _reduce_staged(
                 )
                 for p in tas
             }
-            # Channels masked for a reason other than a ghost are never refilled.
+            # Channels masked for a reason other than a ghost are never
+            # refilled.
             exclude = scanmask | stage6
             if rfi:
                 exclude = exclude | topocentric_rfi_mask(
@@ -1334,7 +1345,8 @@ def reduce_session(
                     )
                 }
                 moment_rows_all.extend(extra["_moment_rows"])
-                # Pickle the frozen-schema payload: this is the stage-1 cache entry.
+                # Pickle the frozen-schema payload: this is the stage-1 cache
+                # entry.
                 with open(cp, "wb") as f:
                     pickle.dump(pay, f)
                 flag_rows.append(
@@ -1512,7 +1524,8 @@ def reduce_session(
                     throw,
                     session=session,
                 )
-                # Blank the carrier channels in the average (NaN = masked downstream).
+                # Blank the carrier channels in the average (NaN = masked
+                # downstream).
                 if rmask.any():
                     ta._data[rmask] = np.nan
                 # Report how many topocentric-RFI channels were masked.
@@ -1607,7 +1620,8 @@ def apply_recurring_carriers(cfg, carriers, verbose=True):
 
 
 def stack_catalogue_carriers(cfg, catalogue=None, verbose=True, **test):
-    """Stage 6b: the catalogue entries present when every cached session is stacked.
+    """Stage 6b: the catalogue entries present when every cached session is
+    stacked.
 
     Reads every cached session average (``s*_if*_pl*.pkl`` with its
     ``*.topo.npy`` sidecar) and runs
@@ -1647,20 +1661,23 @@ def stack_catalogue_carriers(cfg, catalogue=None, verbose=True, **test):
 
 
 def build_global_catalogue(cfg, stage5_table=None, verbose=True, **catalogue):
-    """Stage 6, part 1: the catalogue of carrier frequencies to re-test everywhere.
+    """Stage 6, part 1: the catalogue of carrier frequencies to re-test
+    everywhere.
 
-    Clusters the flagged rows of every cached ``{session}_carrier_candidates.csv``
-    (stage 4) and of the stage-5 table with
-    :func:`staged_flagging.global_carrier_catalogue`: a frequency qualifies when
-    it was flagged in at least two sessions, or in an epoch stack.
+    Clusters the flagged rows of every cached
+    ``{session}_carrier_candidates.csv`` (stage 4) and of the stage-5 table
+    with :func:`staged_flagging.global_carrier_catalogue`: a frequency
+    qualifies when it was flagged in at least two sessions, or in an epoch
+    stack.
 
     This only READS the cache.  The catalogue is applied in a second reduction
     pass, inside :func:`_reduce_staged`, where each session re-tests each
-    frequency on its own waterfall (:func:`staged_flagging.carrier_waterfall_flags`)
-    and pays for it only if the carrier is really there.  Masking the catalogue
-    straight into the cached session averages -- what this function used to do --
-    threw away 7-17% of the channels inside the integration window, most of them
-    at frequencies where that session showed nothing (median 0.77 sigma).
+    frequency on its own waterfall
+    (:func:`staged_flagging.carrier_waterfall_flags`) and pays for it only if
+    the carrier is really there.  Masking the catalogue straight into the
+    cached session averages -- what this function used to do -- threw away
+    7-17% of the channels inside the integration window, most of them at
+    frequencies where that session showed nothing (median 0.77 sigma).
 
     Returns ``(catalogue_entries, cluster_table)``: entries are
     ``((center_hz, halfwidth_hz), ...)`` topocentric [Hz], ready for
@@ -1729,7 +1746,8 @@ def build_global_catalogue(cfg, stage5_table=None, verbose=True, **catalogue):
 
 
 def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
-    """Stage 5: carriers found in topocentric stacks of sessions, per epoch group.
+    """Stage 5: carriers found in topocentric stacks of sessions, per epoch
+    group.
 
     Reads the staged cache (pickles + ``*.topo.npy`` sidecars), groups sessions
     by their topocentric-to-LSR shift (:func:`staged_flagging.epoch_groups`),
@@ -1810,7 +1828,8 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
             # Stack each pol on the first record's topocentric axis.
             ref = sel[0]
             stacks = {}
-            # A separate stack per pol; stage-4 rules then join them in one mask.
+            # A separate stack per pol; stage-4 rules then join them in one
+            # mask.
             for p in sorted({r["plnum"] for r in sel}):
                 rp = [r for r in sel if r["plnum"] == p]
                 stacks[p] = topocentric_stack(
@@ -1854,7 +1873,8 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
                         f"{cfg.project}_{sorted(g)[0][1:]}.raw.vegas"
                     )
                 )
-                # Raw session found: read its index for the SIG/REF CRVAL1 values.
+                # Raw session found: read its index for the SIG/REF CRVAL1
+                # values.
                 if sdf_path:
                     index = GBTFITSLoad(sdf_path[0])._index
                     scans = sorted(
@@ -1882,7 +1902,8 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
             for m in masks.values():
                 union |= m
             df = float(np.median(np.abs(np.diff(ref["f_topo"]))))
-            # Each flagged stack channel becomes one session-restricted carrier.
+            # Each flagged stack channel becomes one session-restricted
+            # carrier.
             for fc in ref["f_topo"][union]:
                 carriers.append((float(fc), 0.6 * df, gset))
             # Keep non-empty candidate tables, tagged with the group and IF.
@@ -1895,7 +1916,8 @@ def stage5_epoch_carriers(cfg, tol_kms=1.0, verbose=True, **stage4):
                         vshift_mean=float(np.mean([r["vshift"] for r in sel])),
                     )
                 )
-            # One line per stack: group span, spectra stacked, channels flagged.
+            # One line per stack: group span, spectra stacked, channels
+            # flagged.
             if verbose:
                 print(
                     f"stage5 group {sorted(g)[0]}..{sorted(g)[-1]} ({len(g)} sess) if{ifnum}: "

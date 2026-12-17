@@ -27,12 +27,11 @@ Contents:
 9. [Running long reductions in parallel](#running-long-reductions-in-parallel)
 10. [Tests and real-data validation](#tests-and-real-data-validation)
 11. [Common pitfalls](#common-pitfalls)
-12. [Temperature scale (Ta, not Tb)](#temperature-scale-ta-not-tb)
-13. [Noise estimates and off-line regions](#noise-estimates-and-off-line-regions)
-14. [Dysh compatibility](#dysh-compatibility)
-15. [Module reference](#module-reference)
-16. [Test catalogue](#test-catalogue)
-17. [Changelog](#changelog)
+12. [Noise estimates and off-line regions](#noise-estimates-and-off-line-regions)
+13. [Dysh compatibility](#dysh-compatibility)
+14. [Module reference](#module-reference)
+15. [Test catalogue](#test-catalogue)
+16. [Changelog](#changelog)
 
 Projects that use it:
 
@@ -96,8 +95,8 @@ Two rules hold everywhere:
   baseline fit and never positively clipped, so a broad, weak OH line cannot
   be fitted away. Keep the baseline order low (default 3).
 - **Everything is antenna temperature Ta in K.** No beam-efficiency
-  correction is applied except inside `analysis.columns.channel_table` (see
-  [Temperature scale](#temperature-scale-ta-not-tb)).
+  correction is applied except inside `analysis.columns.channel_table`
+  (Tmb = Ta / eta_mb, eta_mb = 0.88; Boothroyd et al. 2011).
 
 Three flagging paths exist for stage 1:
 
@@ -553,55 +552,13 @@ A catalogue of every test file is at the end of this README.
 - **Line looks eaten by the baseline?** Check that `cfg.protect_kms` covers
   all the emission and keep `baseline_order` low; use
   `diagnostics.baseline_study` to choose it.
-- **Quoting temperatures?** Products are Ta. Divide by eta_mb (~0.95 at 18 cm)
-  for the main-beam scale.
+- **Quoting temperatures?** Products are Ta. Divide by eta_mb = 0.88
+  (Boothroyd et al. 2011, A&A 536, A81) for the main-beam scale.
 - **Several projects in one session?** Fine: there is no module-level state;
   give each its own `ProjectConfig` and `reduced_dir`.
 - **`ProjectConfig` raises ValueError?** `sdfits_dir` must exist, every line
   in `windows` needs a `restfreqs` entry, and `protect_kms` must lie inside
   `analysis_kms`.
-
-## Temperature scale (Ta, not Tb)
-
-Every spectrum the pipeline writes is ANTENNA temperature, Ta, in K.
-There is no Ta -> Tb (or Ta -> Tmb) conversion in the reduction.
-
-- Stage 1 calibrates with dysh `getfs` at its default `units="ta"`: Ta,
-  not Ta* (no atmospheric-opacity or rear-spillover correction; ~1% at
-  18 cm).
-- The cache, `prebaseline/` and `postbaseline/` products are all Ta.
-  Their column names say so: `Ta_K`, `Ta_K_rfi_masked`, `Ta_K_basesub`,
-  `Ta_K_clean`.
-- The ONLY beam-efficiency correction in the package is inside
-  `analysis.columns.channel_table`. It computes `Tmb = Ta * eta_mb` with
-  `eta_mb=1.05` before the N(OH) formula, so the column densities (and
-  the surface densities built from them) are on the main-beam scale.
-  - That argument is 1/efficiency, not the efficiency: 1.05 ~ 1/0.95,
-    and GBT eta_mb ~ 1.32 eta_A ~ 0.95 at 18 cm. Passing 0.95 would make
-    the columns ~10% too low (review finding D-R2).
-  - The value is a per-call default, not a `ProjectConfig` field, so
-    every project inherits it silently.
-- Everything else stays in Ta:
-  - `ratios`: the factor cancels in a line ratio.
-  - `terminal`: thresholds are in units of the rms, so the factor
-    cancels.
-  - `scaleheight`: W(OH) is in Ta, but h depends only on the shape of
-    W(z).
-  - `decompose`: the Gaussian amplitudes and line areas are in Ta.
-    Anything that turns those areas into a column outside
-    `channel_table` must apply eta_mb itself (AGBT19A_484
-    `decompose_fmol.py` does).
-- The OH-vs-HI comparisons (`terminal`, `scaleheight`) put OH in Ta next
-  to HI4PI in Tb. That is fine for thresholds and profile shapes, not for
-  absolute brightness comparisons.
-
-When quoting a temperature or an integrated intensity from the products,
-divide by eta_mb (~0.95) yourself if you want the main-beam scale.
-Strictly, Ta/eta_mb is the main-beam temperature, and equals Tb only for
-emission that fills the main beam without extending far beyond it. The
-GBT's unblocked aperture keeps the difference small even for very
-extended emission, but it is worth one line in a methods section.
-
 
 ## Noise estimates and off-line regions
 
@@ -1617,16 +1574,17 @@ caller.
 Continuum Tc (K) from the nearest pixel of the Haslam 408 MHz HEALPix map:
 Tc = (T408 - 2.725)(nu/408)^beta + 2.725. Needs astropy_healpix.
 
-#### channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II", vrange=None, tex=5.0, eta_mb=1.05, haslam_path=None)
+#### channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II", vrange=None, tex=5.0, eta_mb=0.88, haslam_path=None)
 Per-channel table within `vrange` (default protect_kms). It computes
-dN(OH) = C_line Tex/(Tex - Tc) (eta_mb Ta) dv in cm^-2, with
+dN(OH) = C_line Tex/(Tex - Tc) (Ta / eta_mb) dv in cm^-2, with
 C_1667 = 2.24e14 (Liszt & Lucas 1996) and C_1665 = 4.032e14 (x 9/5) cm^-2 (K km/s)^-1 (integrated-intensity form;
 corrected 2026-11-27 from 2.39e14 / 4.30e14, the tau_0 * FWHM form), then
-dN(H2) = dN(OH) / 1e-7, R (kpc) and d (kpc). Gotchas: `eta_mb` is a
-MULTIPLIER (1.05 is about 1/0.95). Tc >= Tex makes the correction blow up
+dN(H2) = dN(OH) / 1e-7, R (kpc) and d (kpc). `eta_mb` is the main-beam
+efficiency (0.88, Boothroyd et al. 2011); values > 1 (the old multiplier
+convention, 1.05) raise ValueError. Gotchas: Tc >= Tex makes the correction blow up
 or change sign. Second-quadrant channels at v > 0 get R < R0 and d < 0.
 This is the ONLY place the package converts Ta to Tmb; the `Ta_K` column
-it returns is still Ta (see "Temperature scale" near the top).
+it returns is still Ta.
 
 #### channel_table_external(cfg, name, loader, name_to_galactic, tracer="HI", vrange=None)
 The same table for HI (N = 1.82e18 Tb dv) or CO (N(H2) = 2e20 Tmb dv).

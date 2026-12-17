@@ -151,7 +151,7 @@ def test_column_coefficients_and_sigma_conversions():
 
 
 def test_channel_table_column_density_hand_calc(monkeypatch, tmp_path):
-    """dN(OH) = 2.24e14 Tex/(Tex-Tc) (eta Ta) dv, summed by hand."""
+    """dN(OH) = 2.24e14 Tex/(Tex-Tc) (Ta / eta_mb) dv, summed by hand."""
     from ohreduce import products
     from ohreduce.analysis import columns as C
 
@@ -166,8 +166,8 @@ def test_channel_table_column_density_hand_calc(monkeypatch, tmp_path):
     t = C.channel_table(_cfg(tmp_path), "A", lambda n: (108.0, 1.0),
                         haslam_path="unused")
 
-    # Assert: N(OH) = 2.24e14 * 2.5 * (1.05 * 0.1 K) * 10 km/s.
-    n_oh = 2.24e14 * 2.5 * 0.105 * 10.0
+    # Assert: N(OH) = 2.24e14 * 2.5 * (0.1 K / 0.88) * 10 km/s.
+    n_oh = 2.24e14 * 2.5 * (0.1 / 0.88) * 10.0
     assert t["dNoh_cm2"].sum() == pytest.approx(n_oh, rel=1e-12)
     # H2 via X(OH) = 1e-7 and the recorded Tc / dv bookkeeping.
     assert t["dNH2_cm2"].sum() == pytest.approx(n_oh / 1e-7, rel=1e-12)
@@ -460,3 +460,18 @@ def test_rgal_of_v_fourth_quadrant_round_trip():
     R = K.rgal_of_v(np.array([v]), 300.0, 1.0)[0]
     assert R == pytest.approx(11.0)
     assert K.dist_of_rgal(np.array([R]), 300.0, 1.0)[0] > 0
+
+
+def test_channel_table_rejects_old_multiplier_convention(monkeypatch, tmp_path):
+    """eta_mb is an efficiency (Ta is divided by it); the pre-2026-12-17
+    multiplier 1.05 must fail loudly, not give columns 17% too low."""
+    from ohreduce import products
+    from ohreduce.analysis import columns as C
+
+    v = np.arange(-150.0, 51.0, 1.0)
+    monkeypatch.setattr(products, "read_post", lambda *a, **k: (v, 0.0 * v))
+    monkeypatch.setattr(C, "tc_1666", lambda *a, **k: 3.0)
+    assert C.ETA_MB == 0.88
+    with pytest.raises(ValueError, match="efficiency"):
+        C.channel_table(_cfg(tmp_path), "A", lambda n: (108.0, 1.0),
+                        eta_mb=1.05, haslam_path="unused")

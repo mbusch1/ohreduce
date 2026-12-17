@@ -80,6 +80,9 @@ X_OH = 1.0e-7            # N(OH)/N(H2)
 X_CO = 2.0e20            # cm^-2 (K km/s)^-1
 C_HI = 1.82e18           # cm^-2 (K km/s)^-1
 TEX_K = 5.0              # fiducial OH excitation temperature
+#: GBT main-beam efficiency at 18-21 cm (Boothroyd et al. 2011, A&A 536, A81:
+#: eta_mb = 0.88, aperture efficiency 0.65).  Tmb = Ta / ETA_MB.
+ETA_MB = 0.88
 
 # N -> Sigma conversions (no He): Msun/pc^2 per cm^-2
 # (2 m_H = 3.347e-24 g; 1 Msun/pc^2 = 2.089e-4 g/cm^2; ratio 1.602e-20.)
@@ -125,14 +128,14 @@ def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):
 
 
 def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
-                  vrange=None, tex=TEX_K, eta_mb=1.05, haslam_path=None):
+                  vrange=None, tex=TEX_K, eta_mb=ETA_MB, haslam_path=None):
     """Per-channel R_gal, d, dN(OH), dN(H2) for one position/line.
 
     Reads the 1 km/s postbaseline product (``products.read_post``,
     kms1=True) and, for every channel in ``vrange`` (km/s, default
     ``cfg.protect_kms``), computes
 
-        Tmb    = Ta * eta_mb                                     [K]
+        Tmb    = Ta / eta_mb                                     [K]
         dN(OH) = C_LINE[line] * Tex/(Tex - Tc) * Tmb * dv        [cm^-2]
         dN(H2) = dN(OH) / X_OH                                   [cm^-2]
         R      = kinematics.rgal_of_v(v, l, b)                   [kpc]
@@ -143,12 +146,18 @@ def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
     per channel (columns name, l, b, v_kms, Ta_K, R_kpc, d_kpc,
     dNoh_cm2, dNH2_cm2, dv, Tc_K).
 
-    Gotchas (review findings D-R2/D-R3): ``eta_mb`` is used as a
-    MULTIPLIER, so the default 1.05 means 1/eta_mb for eta_mb ~ 0.95
-    (do not pass the efficiency itself); Tex/(Tex - Tc) blows up or flips
+    ``eta_mb`` is the main-beam efficiency itself (default 0.88, Boothroyd
+    et al. 2011); Ta is DIVIDED by it.  Until 2026-12-17 this argument was a
+    multiplier (default 1.05 ~ 1/0.95); a value > 1 is that old convention
+    and raises ValueError.  Gotchas (review finding D-R3): Tex/(Tex - Tc) blows up or flips
     sign if Tc >= Tex (inner-Galaxy plane).  Positive-velocity channels in
     the second quadrant get R < R0 and d_kpc = NaN (no physical distance).
     """
+    if not 0.0 < eta_mb <= 1.0:
+        raise ValueError(
+            f"eta_mb={eta_mb} is not an efficiency: channel_table now DIVIDES Ta by "
+            "eta_mb (default 0.88, Boothroyd et al. 2011). Before 2026-12-17 it "
+            "multiplied by eta_mb (1.05 ~ 1/0.95); pass the efficiency instead.")
     # The continuum map is required for Tc.
     if haslam_path is None:
         raise ValueError("haslam_path is required (Haslam 408 MHz map FITS)")
@@ -163,8 +172,8 @@ def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
     # Channel width (km/s); positive because products are v-ascending.
     dv = float(np.median(np.diff(v)))
     tc = tc_1666(l, b, haslam_path)
-    # Ta -> Tmb (eta_mb here is the 1/efficiency factor, see docstring).
-    tmb = ta * eta_mb
+    # Ta -> Tmb: divide by the main-beam efficiency.
+    tmb = ta / eta_mb
     dNoh = C_LINE[line] * (tex / (tex - tc)) * tmb * dv     # cm^-2 per channel
     # Kinematic radius and distance of every channel (flat curve).
     R = rgal_of_v(v, l, b, cfg.r0_kpc, cfg.v0_kms)

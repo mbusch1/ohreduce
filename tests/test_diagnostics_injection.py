@@ -3,6 +3,7 @@
 Defaults stay at the AGBT19A_484 values (5 mK / 60 km/s FWHM / -70 km/s,
 W_WIN (-130,-10)) so the existing regression harness is untouched.
 """
+
 import inspect
 
 from ohreduce import diagnostics
@@ -26,9 +27,10 @@ def test_injection_parameters_are_arguments_with_legacy_defaults():
 def test_w_helper_honors_an_explicit_window():
     """_w integrates only inside the window it is given (1 km/s grid)."""
     import numpy as np
+
     # Setup: a 1 K box of 10 channels at v = 0..9 km/s.
     v = np.arange(-200.0, 200.0, 1.0)
-    y = np.where((v >= 0) & (v < 10), 1.0, 0.0)   # 10 channels: v = 0..9
+    y = np.where((v >= 0) & (v < 10), 1.0, 0.0)  # 10 channels: v = 0..9
     # A window around the box gives 10 K km/s; the default window,
     # which excludes it, gives 0.
     assert diagnostics._w(v, y, win=(-5.0, 20.0)) == 10.0

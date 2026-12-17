@@ -7,6 +7,7 @@ frame_aware_average: the nan_policy "skip"/"any" semantics and argument
 validation.  All spectra are small fakes that mimic just the attributes the
 module touches.
 """
+
 import numpy as np
 import pytest
 import astropy.units as u
@@ -15,7 +16,7 @@ from ohreduce.dysh_compat import checked_average, restore_lsrk_axis
 # A 64-channel LSRK axis near 1665 MHz, and the topocentric axis the buggy
 # dysh average would hand back (shifted by a ~25.9 km/s VFRAME).
 F_LSRK = np.linspace(1.664e9, 1.665e9, 64)
-F_TOPO = F_LSRK * (1 + 25866.0 / 2.998e8)   # what the dysh bug returns
+F_TOPO = F_LSRK * (1 + 25866.0 / 2.998e8)  # what the dysh bug returns
 
 
 class FakeSpec:
@@ -35,7 +36,7 @@ class FakeSpec:
         return self._axis
 
     @spectral_axis.setter
-    def spectral_axis(self, v):        # mirrors avg._spectral_axis assignment
+    def spectral_axis(self, v):  # mirrors avg._spectral_axis assignment
         """Replace the stored axis."""
         self._axis = v
 
@@ -45,22 +46,23 @@ class FakeSpec:
         return FakeSpec(out_axis, bug=self._bug)
 
 
-# restore_lsrk_axis / checked_average set private names; expose them on the fake
+# restore_lsrk_axis / checked_average set private names; expose them on the
+# fake
 def _set_spectral_axis(self, v):
     """Setter for FakeSpec._spectral_axis that counts restores."""
     self.restore_count += 1
     setattr(self, "_axis", v)
 
-FakeSpec._spectral_axis = property(
-    lambda self: self._axis,
-    _set_spectral_axis)
+
+FakeSpec._spectral_axis = property(lambda self: self._axis, _set_spectral_axis)
 FakeSpec._observer = property(
-    lambda self: self.observer,
-    lambda self, v: setattr(self, "observer", v))
+    lambda self: self.observer, lambda self, v: setattr(self, "observer", v)
+)
 
 
 def test_buggy_average_is_repaired():
-    """A topocentrically rebuilt axis is replaced by the reference LSRK axis."""
+    """A topocentrically rebuilt axis is replaced by the reference LSRK
+    axis."""
     ref = FakeSpec(F_LSRK, bug=True)
     avg = checked_average([ref, FakeSpec(F_LSRK, bug=True)])
     assert np.allclose(avg.spectral_axis.to_value(u.Hz), F_LSRK)
@@ -99,8 +101,10 @@ def test_restore_sets_axis_and_observer():
 
 # --- frame_aware_average NaN policy -----------------------------------------
 
+
 class _FluxSpec:
     """Minimal stand-in: stored axis, flux, meta, and a dysh-like average()."""
+
     def __init__(self, y, axis=F_LSRK):
         """Flux ``y`` (K) on ``axis`` (Hz), TSYS 20 K, EXPOSURE 100 s."""
         self._spectral_axis = np.asarray(axis) * u.Hz
@@ -128,15 +132,18 @@ def test_nan_policy_any_masks_a_channel_masked_in_one_input():
     """'skip' fills a one-input gap from the other input (the step that
     fakes a line); 'any' NaNs it; unmasked channels are the plain mean."""
     from ohreduce.dysh_compat import frame_aware_average
+
     # Setup: two equal-weight inputs with different offsets; A masked.
-    a = np.full(64, 0.40)                     # session A sits 0.3 K above B
+    a = np.full(64, 0.40)  # session A sits 0.3 K above B
     b = np.full(64, 0.10)
-    a[30:33] = np.nan                         # A masked, B not
+    a[30:33] = np.nan  # A masked, B not
     # Action: both policies.
     skip = frame_aware_average([_FluxSpec(a), _FluxSpec(b)], nan_policy="skip")
     anyp = frame_aware_average([_FluxSpec(a), _FluxSpec(b)], nan_policy="any")
     # Assert.
-    assert np.isclose(skip._data[31], 0.10)   # the offset step that fakes a line
+    assert np.isclose(
+        skip._data[31], 0.10
+    )  # the offset step that fakes a line
     assert np.isclose(skip._data[10], 0.25)
     assert np.isnan(anyp._data[30:33]).all()
     assert np.isclose(anyp._data[10], 0.25)
@@ -145,7 +152,10 @@ def test_nan_policy_any_masks_a_channel_masked_in_one_input():
 def test_nan_policy_rejects_unknown_values():
     """A nan_policy other than 'skip'/'any' is a ValueError."""
     from ohreduce.dysh_compat import frame_aware_average
+
     # A misspelled policy must raise rather than fall back to "skip".
     with pytest.raises(ValueError):
-        frame_aware_average([_FluxSpec(np.ones(64)), _FluxSpec(np.ones(64))],
-                            nan_policy="bogus")
+        frame_aware_average(
+            [_FluxSpec(np.ones(64)), _FluxSpec(np.ones(64))],
+            nan_policy="bogus",
+        )

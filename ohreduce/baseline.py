@@ -43,15 +43,16 @@ History: extracted from the AGBT19A_484 project's ``reduction/postprocess.py``
 and ``reduction/pipeline.py`` (from the Nuclear Wind pipeline's
 ``finalize_spectrum``).
 """
+
 from __future__ import annotations
 
 import numpy as np
 import astropy.units as u
 
-
 # --------------------------------------------------------------------------
 # Robust statistics helpers (verbatim from pipeline.py)
 # --------------------------------------------------------------------------
+
 
 def mad_sigma(x, axis=None):
     """Gaussian-equivalent sigma from the median absolute deviation.
@@ -122,6 +123,7 @@ def window_channel_index(vel, protect_kms):
 # postprocess.py)
 # --------------------------------------------------------------------------
 
+
 def ridge_polyfit(x, y, order, lam):
     """Least-squares polynomial fit with L2 (ridge) penalty on the
     coefficients of the non-constant terms.
@@ -138,7 +140,7 @@ def ridge_polyfit(x, y, order, lam):
     A = np.vander(np.asarray(x, float), int(order) + 1, increasing=True)
     # Penalty matrix: identity on the non-constant coefficients only.
     P = np.eye(int(order) + 1)
-    P[0, 0] = 0.0                     # never penalise the constant offset
+    P[0, 0] = 0.0  # never penalise the constant offset
     # Solve the (penalised) normal equations (A^T A + lam N P) c = A^T y.
     # With lam = 0 this is ordinary least squares; x in [-1, 1] keeps A^T A
     # well conditioned up to order ~10.
@@ -155,8 +157,9 @@ def _polyval_inc(coef, x):
     return np.vander(np.asarray(x, float), len(coef), increasing=True) @ coef
 
 
-def robust_baseline(v, y, order, protect_kms, fit_range, exclude=None,
-                     l2_lambda=0.0):
+def robust_baseline(
+    v, y, order, protect_kms, fit_range, exclude=None, l2_lambda=0.0
+):
     """Robust polynomial baseline fit OUTSIDE the protected window.
 
     Fits finite channels inside ``fit_range`` (km/s) but outside
@@ -182,8 +185,7 @@ def robust_baseline(v, y, order, protect_kms, fit_range, exclude=None,
     # the fit range, and not excluded as RFI.  The protected window is
     # never fitted, so a broad line there cannot pull the polynomial up.
     inwin = protect_mask(v, protect_kms)
-    fit = (np.isfinite(y) & ~inwin
-           & (v >= fit_range[0]) & (v <= fit_range[1]))
+    fit = np.isfinite(y) & ~inwin & (v >= fit_range[0]) & (v <= fit_range[1])
     # Caller-supplied RFI exclusions (True = bad) also drop out of the fit.
     if exclude is not None:
         fit &= ~np.asarray(exclude, bool)
@@ -193,7 +195,7 @@ def robust_baseline(v, y, order, protect_kms, fit_range, exclude=None,
     # mismatch.
     cen = 0.5 * (fit_range[0] + fit_range[1])
     halfspan = 0.5 * (fit_range[1] - fit_range[0])
-    x = (v - cen) / halfspan          # normalised for conditioning + ridge
+    x = (v - cen) / halfspan  # normalised for conditioning + ridge
     good = fit.copy()
     coef = None
     # Iterative 4-sigma clipping.  `good` is always a subset of `fit`, so
@@ -218,10 +220,21 @@ def robust_baseline(v, y, order, protect_kms, fit_range, exclude=None,
     return base
 
 
-def flag_rfi_velocity(v, ysub, protect_kms, rms=None, nsigma=6.0,
-                       sigma_neg=4.5, nsigma_deriv=6.0, grow=3, grow_neg=8,
-                       noise_win=15, guard_win=69, guard_nsigma=4.0,
-                       flag_neg_in_protect=False):
+def flag_rfi_velocity(
+    v,
+    ysub,
+    protect_kms,
+    rms=None,
+    nsigma=6.0,
+    sigma_neg=4.5,
+    nsigma_deriv=6.0,
+    grow=3,
+    grow_neg=8,
+    noise_win=15,
+    guard_win=69,
+    guard_nsigma=4.0,
+    flag_neg_in_protect=False,
+):
     """RFI channel flagger on a baseline-subtracted spectrum.
 
     Policy (see Nuclear Wind template for the full rationale): the science
@@ -238,13 +251,13 @@ def flag_rfi_velocity(v, ysub, protect_kms, rms=None, nsigma=6.0,
     absorption) can be excluded -- any genuine narrow absorption deeper
     than ``sigma_neg`` would be masked with it.
 
-    Inputs: ``v`` (km/s) and ``ysub`` (K, baseline-subtracted) per
-    channel; ``protect_kms`` one (lo, hi) range or a list (see
-    :func:`protect_mask`); ``rms`` (K) is the off-line noise used for the negative
-    threshold (default: MAD sigma of ``ysub``).  Thresholds are in
-    sigma; ``grow``/``grow_neg`` dilate the positive/negative flags by
-    that many channels each side; ``noise_win``/``guard_win`` are median
-    filter widths in channels.  Returns a boolean mask, True = flagged.
+    Inputs: ``v`` (km/s) and ``ysub`` (K, baseline-subtracted) per channel;
+    ``protect_kms`` one (lo, hi) range or a list (see :func:`protect_mask`);
+    ``rms`` (K) is the off-line noise used for the negative threshold (default:
+    MAD sigma of ``ysub``).  Thresholds are in sigma; ``grow``/``grow_neg``
+    dilate the positive/negative flags by that many channels each side;
+    ``noise_win``/``guard_win`` are median filter widths in channels.  Returns
+    a boolean mask, True = flagged.
     """
     from scipy.ndimage import binary_dilation, median_filter
 
@@ -264,8 +277,12 @@ def flag_rfi_velocity(v, ysub, protect_kms, rms=None, nsigma=6.0,
     # (noise_win) running median, i.e. a high-pass that removes broad
     # emission and baseline ripple.  `| 1` forces an odd filter width.
     if noise_win and int(noise_win) > 1 and n > int(noise_win):
-        amp_sig = float(mad_sigma(filled - median_filter(
-            filled, int(noise_win) | 1, mode="nearest")))
+        amp_sig = float(
+            mad_sigma(
+                filled
+                - median_filter(filled, int(noise_win) | 1, mode="nearest")
+            )
+        )
     else:
         amp_sig = float(rms)
     # Broad-emission guard: a long (guard_win = 69 ch ~ 12.8 km/s at 0.185 km/s
@@ -368,8 +385,16 @@ def smooth_decimate(v, y, target_kms=1.0):
     return grid, yg
 
 
-def local_rebaseline(v, y, center_kms, halfwin=40.0, order=4,
-                     mask_halfwidth=None, nsigma=3.0, niter=3):
+def local_rebaseline(
+    v,
+    y,
+    center_kms,
+    halfwin=40.0,
+    order=4,
+    mask_halfwidth=None,
+    nsigma=3.0,
+    niter=3,
+):
     """Secondary, LOCAL polynomial baseline around a known line centre.
 
     The global bandpass fit (``robust_baseline``) spans the whole analysis
@@ -416,13 +441,15 @@ def local_rebaseline(v, y, center_kms, halfwin=40.0, order=4,
     # re-enter on a later iteration because new_keep is recomputed from
     # scratch rather than intersected with keep.
     for _ in range(max(1, int(niter))):
-        # Too few points left for a stable fit of this order: keep the last fit.
+        # Too few points left for a stable fit of this order: keep the last
+        # fit.
         if int(keep.sum()) < order + 2:
             break
         coef = np.polyfit(x[keep], yy[keep], order)
         resid = yy - np.polyval(coef, x)
         sig = float(mad_sigma(resid[keep]))
-        # Degenerate scatter (zero or NaN) would clip nothing useful: stop here.
+        # Degenerate scatter (zero or NaN) would clip nothing useful: stop
+        # here.
         if not np.isfinite(sig) or sig <= 0:
             break
         new_keep = np.abs(resid) < nsigma * sig
@@ -461,8 +488,17 @@ def offline_rms(v, y, protect_kms):
     return float(mad_sigma(y[sel]))
 
 
-def finalize(cfg, v, y, order=None, target_kms=1.0, l2_lambda=0.0,
-             extra_exclude=None, protect_kms=None, fit_kms=None):
+def finalize(
+    cfg,
+    v,
+    y,
+    order=None,
+    target_kms=1.0,
+    l2_lambda=0.0,
+    extra_exclude=None,
+    protect_kms=None,
+    fit_kms=None,
+):
     """
     Full post-processing of one pre-baseline spectrum (km/s axis, Ta):
       1. crop to the analysis window,
@@ -507,17 +543,24 @@ def finalize(cfg, v, y, order=None, target_kms=1.0, l2_lambda=0.0,
     # then crop to the analysis window.
     v = np.asarray(v, float)
     y = np.asarray(y, float)
-    extra = (np.zeros(v.size, bool) if extra_exclude is None
-             else np.asarray(extra_exclude, bool))
+    extra = (
+        np.zeros(v.size, bool)
+        if extra_exclude is None
+        else np.asarray(extra_exclude, bool)
+    )
     srt = np.argsort(v)
     v, y, extra = v[srt], y[srt], extra[srt]
     # Whole-band fit: validate the span; the fit and the flags run on it,
     # and the products are cropped to analysis_kms at the end.
     if fit_kms is not None:
         fit_range = (float(min(fit_kms)), float(max(fit_kms)))
-        if not (fit_range[0] <= analysis_kms[0] and analysis_kms[1] <= fit_range[1]):
-            raise ValueError(f"fit_kms {fit_range} must contain analysis_kms "
-                             f"{tuple(analysis_kms)}")
+        if not (
+            fit_range[0] <= analysis_kms[0] and analysis_kms[1] <= fit_range[1]
+        ):
+            raise ValueError(
+                f"fit_kms {fit_range} must contain analysis_kms "
+                f"{tuple(analysis_kms)}"
+            )
     else:
         fit_range = analysis_kms
     keep = (v >= fit_range[0]) & (v <= fit_range[1])
@@ -525,28 +568,52 @@ def finalize(cfg, v, y, order=None, target_kms=1.0, l2_lambda=0.0,
 
     # Pass 1: provisional baseline (RFI still in the data, but robust
     # clipping limits its pull), then flag RFI on that residual.
-    base0 = robust_baseline(v, y, order, protect_kms, fit_range,
-                             exclude=extra, l2_lambda=l2_lambda)
+    base0 = robust_baseline(
+        v, y, order, protect_kms, fit_range, exclude=extra, l2_lambda=l2_lambda
+    )
     ysub0 = y - base0
     rms0 = offline_rms(v, ysub0, protect_kms)
-    rfi0 = flag_rfi_velocity(v, ysub0, protect_kms, rms=rms0,
-                             flag_neg_in_protect=cfg.flag_neg_in_protect)
+    rfi0 = flag_rfi_velocity(
+        v,
+        ysub0,
+        protect_kms,
+        rms=rms0,
+        flag_neg_in_protect=cfg.flag_neg_in_protect,
+    )
 
     # Pass 2: refit with the pass-1 RFI removed, re-flag on the cleaner
     # residual.  The FINAL mask is the pass-2 flags plus the upstream mask
     # (pass-1 flags are used only to exclude channels from this refit).
-    base = robust_baseline(v, y, order, protect_kms, fit_range,
-                            exclude=rfi0 | extra, l2_lambda=l2_lambda)
+    base = robust_baseline(
+        v,
+        y,
+        order,
+        protect_kms,
+        fit_range,
+        exclude=rfi0 | extra,
+        l2_lambda=l2_lambda,
+    )
     ysub = y - base
     rms_native = offline_rms(v, ysub, protect_kms)
-    mask = flag_rfi_velocity(v, ysub, protect_kms, rms=rms_native,
-                             flag_neg_in_protect=cfg.flag_neg_in_protect)
+    mask = flag_rfi_velocity(
+        v,
+        ysub,
+        protect_kms,
+        rms=rms_native,
+        flag_neg_in_protect=cfg.flag_neg_in_protect,
+    )
     mask = mask | extra
     # Whole-band fit: crop everything to the product span now, and measure
     # the native rms there (as for a fit over analysis_kms).
     if fit_kms is not None:
         keep = (v >= analysis_kms[0]) & (v <= analysis_kms[1])
-        v, y, base, ysub, mask = v[keep], y[keep], base[keep], ysub[keep], mask[keep]
+        v, y, base, ysub, mask = (
+            v[keep],
+            y[keep],
+            base[keep],
+            ysub[keep],
+            mask[keep],
+        )
         rms_native = offline_rms(v, ysub, protect_kms)
     yclean = ysub.copy()
     yclean[mask] = np.nan
@@ -555,18 +622,38 @@ def finalize(cfg, v, y, order=None, target_kms=1.0, l2_lambda=0.0,
     v1, y1 = smooth_decimate(v, yclean, target_kms=target_kms)
     rms1 = offline_rms(v1, y1, protect_kms)
 
-    return dict(v=v, ysub=ysub, yclean=yclean, baseline=base, mask=mask,
-                rms_native=rms_native, v1=v1, y1=y1, rms1=rms1,
-                n_flagged=int(mask.sum()))
+    return dict(
+        v=v,
+        ysub=ysub,
+        yclean=yclean,
+        baseline=base,
+        mask=mask,
+        rms_native=rms_native,
+        v1=v1,
+        y1=y1,
+        rms1=rms1,
+        n_flagged=int(mask.sum()),
+    )
 
 
 # --------------------------------------------------------------------------
 # Stage 2 -- channel masking on the final average (verbatim policy)
 # --------------------------------------------------------------------------
 
-def stage2_channel_mask(cfg, spec, line_restfreqs, baseline_size=151,
-                         nsigma=6.0, nsigma_deriv=6.0, grow=2, sigma_neg=4.5,
-                         grow_neg=8, line_protect=None, nan_fill="median"):
+
+def stage2_channel_mask(
+    cfg,
+    spec,
+    line_restfreqs,
+    baseline_size=151,
+    nsigma=6.0,
+    nsigma_deriv=6.0,
+    grow=2,
+    sigma_neg=4.5,
+    grow_neg=8,
+    line_protect=None,
+    nan_fill="median",
+):
     """Mask persistent narrow RFI on a combined (pre-baseline) spectrum.
 
     Works per channel on ``spec`` (a dysh Spectrum, Ta in K, LSRK axis)
@@ -605,11 +692,16 @@ def stage2_channel_mask(cfg, spec, line_restfreqs, baseline_size=151,
     # window protects both the 1665 and the 1667 science ranges).
     protected = np.zeros(nchan, bool)
     # Protect each line's window, in that line's own velocity frame.
-    ranges = ([protect_kms] * len(line_restfreqs) if line_protect is None
-              else list(line_protect))
+    ranges = (
+        [protect_kms] * len(line_restfreqs)
+        if line_protect is None
+        else list(line_protect)
+    )
     # One range per line, or zip would silently drop lines.
     if len(ranges) != len(line_restfreqs):
-        raise ValueError("line_protect needs one (lo, hi) per line_restfreqs entry")
+        raise ValueError(
+            "line_protect needs one (lo, hi) per line_restfreqs entry"
+        )
     for rf, rng in zip(line_restfreqs, ranges):
         vel = velocity_kms(spec, rf)
         protected[window_channel_index(vel, rng)] = True
@@ -624,7 +716,9 @@ def stage2_channel_mask(cfg, spec, line_restfreqs, baseline_size=151,
         idx = np.arange(nchan)
         fill = np.interp(idx, idx[ok], y[ok]) if ok.any() else np.zeros(nchan)
     else:
-        raise ValueError(f"nan_fill must be 'median' or 'interp', got {nan_fill!r}")
+        raise ValueError(
+            f"nan_fill must be 'median' or 'interp', got {nan_fill!r}"
+        )
     baseline = median_filter(fill, size=baseline_size, mode="nearest")
     resid = y - baseline
     rmed = np.nanmedian(resid)

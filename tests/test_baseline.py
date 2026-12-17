@@ -6,6 +6,7 @@ baseline subtraction, both with the default order-3 OLS fit and with a
 high-order fit stabilised by the ridge penalty; and that ridge_polyfit
 reduces exactly to ordinary least squares at lam = 0.
 """
+
 import numpy as np
 from ohreduce.baseline import robust_baseline, ridge_polyfit
 
@@ -25,7 +26,7 @@ def gauss(v, amp, v0, fwhm):
 
 def make_spectrum(signal_amp=0.005):
     """Quadratic bandpass + 2 mK noise + a 60 km/s wide line at -70 km/s."""
-    bandpass = 0.02 + 3e-5 * V + 2e-7 * V ** 2
+    bandpass = 0.02 + 3e-5 * V + 2e-7 * V**2
     noise = RNG.normal(0, 0.002, V.size)
     return bandpass + noise + gauss(V, signal_amp, -70.0, 60.0)
 
@@ -65,7 +66,7 @@ def test_ridge_reduces_to_ols_at_zero():
     """ridge_polyfit(lam=0) evaluates identically to numpy's OLS fit."""
     # Setup: noisy quadratic on the normalised [-1, 1] axis.
     x = np.linspace(-1, 1, 500)
-    y = 1.0 + 0.5 * x - 0.3 * x ** 2 + RNG.normal(0, 0.01, 500)
+    y = 1.0 + 0.5 * x - 0.3 * x**2 + RNG.normal(0, 0.01, 500)
     # Action: both fits at order 3.
     c_ridge = ridge_polyfit(x, y, 3, 0.0)
     c_ols = np.polynomial.polynomial.polyfit(x, y, 3)
@@ -74,9 +75,13 @@ def test_ridge_reduces_to_ols_at_zero():
     # np.polynomial.polynomial.polyfit/polyval -- so both sides evaluate the
     # same way.
     xv = np.linspace(-1, 1, 50)
-    yr = np.polynomial.polynomial.polyval(xv, np.atleast_1d(c_ridge)) \
-        if np.ndim(c_ridge) == 1 else None
-    # 2-D (or other) coefficients: fail with a clear message, not a later error.
+    yr = (
+        np.polynomial.polynomial.polyval(xv, np.atleast_1d(c_ridge))
+        if np.ndim(c_ridge) == 1
+        else None
+    )
+    # 2-D (or other) coefficients: fail with a clear message, not a later
+    # error.
     if yr is None:
         raise AssertionError("ridge_polyfit must return 1-D coefficients")
     yo = np.polynomial.polynomial.polyval(xv, c_ols)
@@ -85,7 +90,8 @@ def test_ridge_reduces_to_ols_at_zero():
 
 
 def test_ridge_protects_high_order_recovery():
-    """At order 8, ridge (lam=1e-2) recovers the signal closer to 1 than OLS."""
+    """At order 8, ridge (lam=1e-2) recovers the signal closer to 1 than
+    OLS."""
     # Measured against the verbatim-extracted robust_baseline: at order 8
     # the unregularised OLS fit is unstable enough to *overshoot* the true
     # signal (recovered_fraction(8, 0.0) == 1.185282); the ridge penalty

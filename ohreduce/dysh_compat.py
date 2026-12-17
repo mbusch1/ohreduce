@@ -5,8 +5,9 @@ Usage::
 
     from ohreduce.dysh_compat import frame_aware_average
 
+    # nan_policy="any": a channel masked in any input becomes NaN
     avg = frame_aware_average([spec_a, spec_b], weights="tsys",
-                              nan_policy="skip")   # "any": masked anywhere -> NaN
+                              nan_policy="skip")
 
 dysh 1.0.1: Spectrum.average() rebuilds the output spectral axis from the
 (topocentric) SDFITS meta, silently discarding set_frame() conversions while
@@ -18,6 +19,7 @@ Pipeline position: ``combine.combine_position`` averages through
 :func:`frame_aware_average`; :func:`checked_average` is the older
 behavior-checked wrapper (still exported from ``ohreduce``).
 """
+
 import warnings
 
 import astropy.units as u
@@ -45,12 +47,14 @@ def _warn_untested_version():
     # Import lazily so a missing dysh (test fakes) is silent, not an error.
     try:
         import dysh
+
         # An untested dysh may rebuild the axis differently: warn, do not fail.
         if dysh.__version__ not in DYSH_TESTED:
             warnings.warn(
                 f"ohreduce.dysh_compat tested against dysh {DYSH_TESTED}, "
                 f"found {dysh.__version__}: verify average() frame behavior",
-                stacklevel=3)
+                stacklevel=3,
+            )
     except ImportError:
         pass
 
@@ -115,7 +119,9 @@ def frame_aware_average(specs, weights="tsys", nan_policy="skip"):
         raise ValueError("frame_aware_average requires at least one spectrum")
     # Only two policies exist; reject typos rather than silently skipping.
     if nan_policy not in ("skip", "any"):
-        raise ValueError(f"nan_policy must be 'skip' or 'any', not {nan_policy!r}")
+        raise ValueError(
+            f"nan_policy must be 'skip' or 'any', not {nan_policy!r}"
+        )
     # One input: nothing to average, return it as-is.
     if len(specs) == 1:
         return specs[0]
@@ -126,7 +132,7 @@ def frame_aware_average(specs, weights="tsys", nan_policy="skip"):
     num = np.zeros(ref_hz.size)
     den = np.zeros(ref_hz.size)
     anybad = np.zeros(ref_hz.size, bool)
-    wsum = np.zeros(ref_hz.size)     # dysh-scale channel weights, summed
+    wsum = np.zeros(ref_hz.size)  # dysh-scale channel weights, summed
     for s in specs:
         # Interpolate this input from its own stored axis (sorted, since
         # np.interp needs ascending x; GBT axes are often descending) onto
@@ -135,15 +141,17 @@ def frame_aware_average(specs, weights="tsys", nan_policy="skip"):
         x = s.spectral_axis.to_value(u.Hz)
         y = np.asarray(s.flux.value, float)
         order = np.argsort(x)
-        yi = np.interp(ref_hz, x[order], y[order],
-                       left=np.nan, right=np.nan)
+        yi = np.interp(ref_hz, x[order], y[order], left=np.nan, right=np.nan)
         # One scalar radiometer weight per input (delta-nu is common, so
         # it cancels); a missing/invalid TSYS or EXPOSURE gives w = 1.
         if weights == "tsys":
             tsys = float(s.meta.get("TSYS", np.nan))
             expo = float(s.meta.get("EXPOSURE", np.nan))
-            w = expo / tsys ** 2 if np.isfinite(tsys) and tsys > 0 \
-                and np.isfinite(expo) else 1.0
+            w = (
+                expo / tsys**2
+                if np.isfinite(tsys) and tsys > 0 and np.isfinite(expo)
+                else 1.0
+            )
         else:
             w = 1.0
         # Accumulate only finite channels (NaN = zero weight there).
@@ -154,10 +162,13 @@ def frame_aware_average(specs, weights="tsys", nan_policy="skip"):
         # The input's own per-channel weights (dysh's scale), moved to the
         # reference grid the same way; no weights -> the scalar w.
         sw = getattr(s, "weights", None)
-        swi = (np.interp(ref_hz, x[order],
-                         np.asarray(np.ma.getdata(sw), float)[order])
-               if sw is not None and np.size(sw) == x.size
-               else np.full(ref_hz.size, w))
+        swi = (
+            np.interp(
+                ref_hz, x[order], np.asarray(np.ma.getdata(sw), float)[order]
+            )
+            if sw is not None and np.size(sw) == x.size
+            else np.full(ref_hz.size, w)
+        )
         wsum[good] += swi[good]
     # Weighted mean; channels with no finite input are NaN.
     with np.errstate(invalid="ignore"):

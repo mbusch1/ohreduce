@@ -14,19 +14,25 @@ Usage::
 Modules, in pipeline order:
   config           ProjectConfig: project paths, windows, velocity ranges
   calibrate        stage 1: per-session RFI flagging + Tsys-weighted time
-                   average, cached as one pickle per (session, position, IF, pol)
+                   average, cached as one pickle per (session, position,
+                   IF, pol)
   staged_flagging  the opt-in staged RFI flagger used by calibrate
-  combine          stage 2: combine sessions / duplicate IFs / pols per position
-  products         writes pre-/post-baseline product files; read_post reads them
-  baseline         stage 3: robust polynomial baselines and velocity RFI flags
+  combine          stage 2: combine sessions / duplicate IFs / pols per
+                   position
+  products         writes pre-/post-baseline product files; read_post
+                   reads them
+  baseline         stage 3: robust polynomial baselines and velocity RFI
+                   flags
   dysh_compat      frame-aware averaging (works around a dysh 1.0.1 bug)
-  analysis/        kinematics, columns, ratios, terminal, scaleheight, decompose
+  analysis/        kinematics, columns, ratios, terminal, scaleheight,
+                   decompose
   diagnostics, fourier, artifacts   QA: baseline-order study, ripple
                    diagnostic, known-artifact catalogue
 """
+
 __version__ = "1.0.0"
 
 # Re-export the two names most user scripts need, so they can write
 # ``from ohreduce import ProjectConfig, checked_average``.
-from .config import ProjectConfig            # noqa: F401
-from .dysh_compat import checked_average     # noqa: F401
+from .config import ProjectConfig  # noqa: F401
+from .dysh_compat import checked_average  # noqa: F401

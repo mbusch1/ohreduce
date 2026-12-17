@@ -8,6 +8,7 @@ smoke tests in test_analysis_smoke.py pin that.  Here a synthetic project
 with a very different protect window checks the region actually follows the
 config.
 """
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -20,6 +21,7 @@ def make_cfg(tmp_path, protect_kms):
     valid config (one IF, OH1667 only, analysis window -260..160 km/s).
     """
     from ohreduce.config import ProjectConfig
+
     sdfits = tmp_path / "sdfits"
     sdfits.mkdir(exist_ok=True)
     return ProjectConfig(
@@ -39,8 +41,9 @@ def make_cfg(tmp_path, protect_kms):
 def test_default_off_kms_derives_from_protect(tmp_path):
     """default_off_kms = protect_kms padded by (-30, +25) km/s."""
     from ohreduce.analysis import default_off_kms
+
     cfg = make_cfg(tmp_path, (-130.0, 25.0))
-    assert default_off_kms(cfg) == (-160.0, 50.0)   # the historical hardcode
+    assert default_off_kms(cfg) == (-160.0, 50.0)  # the historical hardcode
     cfg2 = make_cfg(tmp_path, (-50.0, 60.0))
     assert default_off_kms(cfg2) == (-80.0, 85.0)
 
@@ -68,15 +71,18 @@ def test_terminal_off_window_follows_protect(tmp_path, monkeypatch):
     # the protected structure; read_post is monkeypatched to return it.
     cfg = make_cfg(tmp_path, (-130.0, 100.0))
     v, y = _synthetic_spectrum()
-    y[(v >= -25.0) & (v <= -15.0)] = 0.5                    # the OH line
-    c = (v > 50.0) & (v <= 125.0)                            # protected signal
+    y[(v >= -25.0) & (v <= -15.0)] = 0.5  # the OH line
+    c = (v > 50.0) & (v <= 125.0)  # protected signal
     y[c] = 10.0 * (-1.0) ** np.arange(c.sum())
-    monkeypatch.setattr(products, "read_post",
-                        lambda *a, **k: (v, y))
+    monkeypatch.setattr(products, "read_post", lambda *a, **k: (v, y))
 
     # HI: 5 K plateau from -35 to -10 km/s, so its terminal is -35.
-    hi = pd.DataFrame({"v_lsr_kms": v,
-                       "Tb_K": np.where((v >= -35.0) & (v <= -10.0), 5.0, 0.0)})
+    hi = pd.DataFrame(
+        {
+            "v_lsr_kms": v,
+            "Tb_K": np.where((v >= -35.0) & (v <= -10.0), 5.0, 0.0),
+        }
+    )
     # Action: no smoothing, so the line edge is exactly -25 km/s.
     v_oh, v_hi = terminal_velocities(cfg, "A", lambda name: hi, oh_smooth=1)
 
@@ -96,15 +102,14 @@ def test_scaleheight_off_window_follows_protect(tmp_path, monkeypatch):
     cfg = make_cfg(tmp_path, (-130.0, 100.0))
     v = np.arange(-200.0, 151.0, 1.0)
     y = np.zeros_like(v)
-    y[(v > 50.0) & (v <= 125.0)] = 10.0                      # protected signal
-    monkeypatch.setattr(products, "read_post",
-                        lambda *a, **k: (v, y))
+    y[(v > 50.0) & (v <= 125.0)] = 10.0  # protected signal
+    monkeypatch.setattr(products, "read_post", lambda *a, **k: (v, y))
     hi = pd.DataFrame({"v_lsr_kms": v, "Tb_K": np.zeros_like(v)})
 
     # Action: integrate the outer-disk window (-100, -60) km/s.
-    rows = scaleheight.integrals(cfg, lambda name: hi,
-                                 lambda name: (108.0, 1.0),
-                                 -100.0, -60.0, ["A"])
+    rows = scaleheight.integrals(
+        cfg, lambda name: hi, lambda name: (108.0, 1.0), -100.0, -60.0, ["A"]
+    )
     # every channel outside the derived off window is exactly zero, so the
     # rms (and hence eW) must be zero; the old (-160, 50) hardcode would put
     # the protected 10 K signal in the rms and give eW ~ 95
@@ -120,8 +125,9 @@ def test_load_oh_window_defaults_to_protect(tmp_path, monkeypatch):
     # Setup: protect (-50, 60) and a finite synthetic 1 km/s spectrum.
     cfg = make_cfg(tmp_path, (-50.0, 60.0))
     v = np.arange(-200.0, 151.0, 1.0)
-    monkeypatch.setattr(products, "read_post",
-                        lambda *a, **k: (v, 0.001 * np.cos(v)))
+    monkeypatch.setattr(
+        products, "read_post", lambda *a, **k: (v, 0.001 * np.cos(v))
+    )
 
     # Action / assert: window edges equal protect; noise is finite.
     vv, tt, noise = load_oh(cfg, "A")

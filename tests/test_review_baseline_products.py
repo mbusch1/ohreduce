@@ -13,6 +13,7 @@ review notes, IDs C-B1-B4 / C-R1-R9): they fail on the current code by
 design, and will start XPASS-failing (strict) once a fix lands, which
 is the cue to drop the marker.
 """
+
 import copy
 import pickle
 import types
@@ -24,12 +25,23 @@ import astropy.units as u
 from astropy.coordinates import SpectralCoord
 
 from ohreduce import baseline, combine, products
-from ohreduce.artifacts import (load_known_artifacts, artifact_pairs,
-                                in_artifact_window, resolve_spectrum)
-from ohreduce.baseline import (mad_sigma, ridge_polyfit, robust_baseline,
-                               window_channel_index, flag_rfi_velocity,
-                               smooth_decimate, offline_rms, finalize,
-                               stage2_channel_mask)
+from ohreduce.artifacts import (
+    load_known_artifacts,
+    artifact_pairs,
+    in_artifact_window,
+    resolve_spectrum,
+)
+from ohreduce.baseline import (
+    mad_sigma,
+    ridge_polyfit,
+    robust_baseline,
+    window_channel_index,
+    flag_rfi_velocity,
+    smooth_decimate,
+    offline_rms,
+    finalize,
+    stage2_channel_mask,
+)
 from ohreduce.dysh_compat import frame_aware_average
 from tests.test_config import make_cfg
 
@@ -49,6 +61,7 @@ def gauss(v, amp, v0, fwhm):
 # ---------------------------------------------------------------------------
 # Robust statistics and window helpers
 # ---------------------------------------------------------------------------
+
 
 def test_mad_sigma_matches_gaussian_sigma():
     """mad_sigma of N(0, 2) noise is ~2 (the 1.4826 factor is right)."""
@@ -95,11 +108,12 @@ def test_window_channel_index_is_inclusive_and_order_free():
 # Ridge / robust polynomial baseline
 # ---------------------------------------------------------------------------
 
+
 def test_ridge_polyfit_lam0_matches_np_polyfit():
     """lam = 0 reproduces np.polyfit (after reversing to increasing order)."""
     rng = np.random.default_rng(4)
     x = np.linspace(-1, 1, 300)
-    y = 0.3 - 0.2 * x + 0.7 * x ** 3 + rng.normal(0, 0.01, x.size)
+    y = 0.3 - 0.2 * x + 0.7 * x**3 + rng.normal(0, 0.01, x.size)
     c = ridge_polyfit(x, y, 3, 0.0)
     assert np.allclose(c, np.polyfit(x, y, 3)[::-1], atol=1e-9)
 
@@ -125,7 +139,7 @@ def test_broad_line_inside_protect_survives_robust_baseline():
     away: the residual peak keeps >97% of the amplitude (order 3)."""
     # Setup: curved bandpass + line fully inside -130..25 km/s, no noise.
     v = np.linspace(-300, 200, 2700)
-    bandpass = 0.5 + 1e-3 * v + 2e-6 * v ** 2 - 3e-9 * v ** 3
+    bandpass = 0.5 + 1e-3 * v + 2e-6 * v**2 - 3e-9 * v**3
     line = gauss(v, 0.050, -52.0, 60.0)
     y = bandpass + line
     # Action.
@@ -155,7 +169,7 @@ def test_robust_baseline_exclude_and_nan_are_ignored():
     v = np.linspace(-260, 160, 2100)
     y = 0.1 + 0.0 * v
     y[100:120] = np.nan
-    y[200:210] = 50.0                      # garbage, but excluded
+    y[200:210] = 50.0  # garbage, but excluded
     excl = np.zeros(v.size, bool)
     excl[200:210] = True
     base = robust_baseline(v, y, 2, PROTECT, FIT, exclude=excl)
@@ -178,6 +192,7 @@ def test_robust_baseline_too_few_points_returns_zeros():
 # RFI flagging, smoothing, rms, finalize
 # ---------------------------------------------------------------------------
 
+
 def _flat_noise(seed=6, n=2101):
     """0.2 km/s channels over FIT with 2 mK white noise."""
     v = np.linspace(FIT[0], FIT[1], n)
@@ -187,7 +202,7 @@ def _flat_noise(seed=6, n=2101):
 def test_flagger_never_touches_a_broad_line_in_protect():
     """A strong broad line inside the window gets no flags at all."""
     v, y = _flat_noise()
-    y = y + gauss(v, 0.2, -50.0, 40.0)     # 100 sigma, broad
+    y = y + gauss(v, 0.2, -50.0, 40.0)  # 100 sigma, broad
     mask = flag_rfi_velocity(v, y, PROTECT)
     assert not mask[(v >= PROTECT[0]) & (v <= PROTECT[1])].any()
 
@@ -199,7 +214,7 @@ def test_flagger_flags_and_grows_a_narrow_spike_outside_protect():
     y[k] += 0.05
     mask = flag_rfi_velocity(v, y, PROTECT)
     # Assert: the spike and its 3-channel grow are flagged.
-    assert mask[k - 3:k + 4].all()
+    assert mask[k - 3 : k + 4].all()
     # ... and the far side of the band is clean.
     assert not mask[v < -200].any()
 
@@ -223,7 +238,7 @@ def test_smooth_decimate_propagates_a_wide_nan_gap():
     """A 5 km/s NaN gap gives NaN output there; isolated NaNs are filled."""
     v = np.arange(-50, 50, 0.2)
     y = np.ones(v.size)
-    y[(v > -2.5) & (v < 2.5)] = np.nan      # wide gap
+    y[(v > -2.5) & (v < 2.5)] = np.nan  # wide gap
     y[np.argmin(np.abs(v - 30.0))] = np.nan  # single masked channel
     g, yg = smooth_decimate(v, y, 1.0)
     assert np.isnan(yg[np.argmin(np.abs(g - 0.0))])
@@ -257,8 +272,12 @@ def test_finalize_keeps_broad_line_and_returns_sorted_cropped(tmp_path):
     cfg = make_cfg(tmp_path)
     rng = np.random.default_rng(8)
     v = np.arange(300.0, -350.0, -0.2)
-    y = (0.3 + 2e-4 * v + gauss(v, 0.030, -60.0, 50.0)
-         + rng.normal(0, 0.002, v.size))
+    y = (
+        0.3
+        + 2e-4 * v
+        + gauss(v, 0.030, -60.0, 50.0)
+        + rng.normal(0, 0.002, v.size)
+    )
     # Action.
     res = finalize(cfg, v, y)
     # Assert: ordering/cropping contract.
@@ -274,6 +293,7 @@ def test_finalize_keeps_broad_line_and_returns_sorted_cropped(tmp_path):
 # Stage-2 mask on a combined spectrum (fake dysh Spectrum)
 # ---------------------------------------------------------------------------
 
+
 class _AxisSpec:
     """Fake combined Spectrum: LSRK radio SpectralCoord axis, flux in K,
     and a write() that fails (to exercise the FITS-failure path)."""
@@ -281,8 +301,9 @@ class _AxisSpec:
     def __init__(self, v_kms, y):
         """Build the frequency axis from ``v_kms`` for OH 1667 (radio)."""
         f = F1667 * (1.0 - np.asarray(v_kms) / C_KMS)
-        self.spectral_axis = SpectralCoord(f * u.Hz, doppler_rest=F1667 * u.Hz,
-                                           doppler_convention="radio")
+        self.spectral_axis = SpectralCoord(
+            f * u.Hz, doppler_rest=F1667 * u.Hz, doppler_convention="radio"
+        )
         self.flux = np.asarray(y, float) * u.K
 
     def _copy(self):
@@ -299,8 +320,10 @@ class _AxisSpec:
     @rest_value.setter
     def rest_value(self, value):
         self.spectral_axis = SpectralCoord(
-            self.spectral_axis.to(u.Hz), doppler_rest=value,
-            doppler_convention=self.spectral_axis.doppler_convention)
+            self.spectral_axis.to(u.Hz),
+            doppler_rest=value,
+            doppler_convention=self.spectral_axis.doppler_convention,
+        )
 
     def write(self, path, overwrite=True):
         """Always fail, like a broken FITS writer."""
@@ -358,8 +381,14 @@ def test_save_prebaseline_schema_and_swallowed_fits_failure(tmp_path, capsys):
     # Assert: both products listed, CSV columns in the documented order.
     assert written == ["p1_OH1667_YY", "p1_OH1667_II"]
     df = pd.read_csv(cfg.pre_dir / "p1_OH1667_II.csv")
-    assert list(df.columns) == ["velocity_kms", "Ta_K", "freq_Hz",
-                                "Ta_K_rfi_masked", "rfi_mask", "protected"]
+    assert list(df.columns) == [
+        "velocity_kms",
+        "Ta_K",
+        "freq_Hz",
+        "Ta_K_rfi_masked",
+        "rfi_mask",
+        "protected",
+    ]
     assert np.allclose(df.velocity_kms, v, atol=1e-6)
     # Assert: no FITS file, only a printed warning.
     assert not (cfg.pre_dir / "p1_OH1667_II.fits").exists()
@@ -370,8 +399,9 @@ def test_read_post_falls_back_to_basesub(tmp_path):
     """read_post returns Ta_K_clean when present, else Ta_K_basesub."""
     cfg = make_cfg(tmp_path)
     cfg.post_dir.mkdir(parents=True)
-    pd.DataFrame({"velocity_kms": [1.0, 2.0], "Ta_K_basesub": [3.0, 4.0]}
-                 ).to_csv(cfg.post_dir / "p1_OH1667_II.csv", index=False)
+    pd.DataFrame(
+        {"velocity_kms": [1.0, 2.0], "Ta_K_basesub": [3.0, 4.0]}
+    ).to_csv(cfg.post_dir / "p1_OH1667_II.csv", index=False)
     v, t = products.read_post(cfg, "p1", "OH1667", kms1=False)
     assert list(v) == [1.0, 2.0] and list(t) == [3.0, 4.0]
 
@@ -384,12 +414,19 @@ def test_postbaseline_qa_schema(tmp_path):
     v = np.arange(-260.0, 160.0, 0.2)
     y = np.random.default_rng(10).normal(0, 0.003, v.size)
     pd.DataFrame({"velocity_kms": v, "Ta_K": y}).to_csv(
-        cfg.pre_dir / "108+1_OH1667_XX.csv", index=False)
+        cfg.pre_dir / "108+1_OH1667_XX.csv", index=False
+    )
     # Action + assert.
     products.postbaseline_all(cfg, verbose=False)
     qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")
-    assert list(qa.columns) == ["name", "line", "pol", "rms_native_mK",
-                                "rms_1kms_mK", "n_rfi_chan"]
+    assert list(qa.columns) == [
+        "name",
+        "line",
+        "pol",
+        "rms_native_mK",
+        "rms_1kms_mK",
+        "n_rfi_chan",
+    ]
     assert (qa.name[0], qa.line[0], qa.pol[0]) == ("108+1", "OH1667", "XX")
     assert abs(qa.rms_native_mK[0] - 3.0) < 0.3
 
@@ -398,12 +435,15 @@ def test_postbaseline_qa_schema(tmp_path):
 # combine: cache loading and exposure accounting (fake payloads)
 # ---------------------------------------------------------------------------
 
-def _write_payload(cache, session, name, ifnum, plnum, ra, dec,
-                   exposure=3600.0):
+
+def _write_payload(
+    cache, session, name, ifnum, plnum, ra, dec, exposure=3600.0
+):
     """Pickle a minimal payload dict with a meta-only fake spectrum."""
     spec = types.SimpleNamespace(meta={"CRVAL2": ra, "CRVAL3": dec})
-    pay = dict(spec=spec, session=session, exposure=exposure, n_int=10,
-               n_flagged=1)
+    pay = dict(
+        spec=spec, session=session, exposure=exposure, n_int=10, n_flagged=1
+    )
     # File name follows the cache convention load_cache globs for.
     with open(cache / f"{session}_{name}_if{ifnum}_pl{plnum}.pkl", "wb") as f:
         pickle.dump(pay, f)
@@ -421,9 +461,9 @@ def test_load_cache_filters_ifnums_and_pol(cache_cfg):
     """Only the requested IFs and pol of the requested position load."""
     d = cache_cfg.cache_dir
     _write_payload(d, "s01", "P", 0, 0, 300.0, 40.0)
-    _write_payload(d, "s01", "P", 3, 0, 300.0, 40.0)   # other window
-    _write_payload(d, "s01", "P", 0, 1, 300.0, 40.0)   # other pol
-    _write_payload(d, "s01", "Q", 0, 0, 300.0, 40.0)   # other position
+    _write_payload(d, "s01", "P", 3, 0, 300.0, 40.0)  # other window
+    _write_payload(d, "s01", "P", 0, 1, 300.0, 40.0)  # other pol
+    _write_payload(d, "s01", "Q", 0, 0, 300.0, 40.0)  # other position
     out = combine.load_cache(cache_cfg, "P", [0], 0)
     assert len(out) == 1 and out[0]["session"] == "s01"
 
@@ -463,8 +503,9 @@ def test_load_cache_handles_ra_wrap(cache_cfg):
 
 def _combine_cfg(tmp_path, ifnums):
     """Real ProjectConfig with one window over ``ifnums``, cache dir made."""
-    cfg = make_cfg(tmp_path,
-                   windows={"W": {"ifnums": list(ifnums), "lines": ["OH1667"]}})
+    cfg = make_cfg(
+        tmp_path, windows={"W": {"ifnums": list(ifnums), "lines": ["OH1667"]}}
+    )
     cfg.cache_dir.mkdir(parents=True)
     return cfg
 
@@ -473,8 +514,9 @@ def test_combine_exposure_divides_duplicate_ifs(tmp_path, monkeypatch):
     """Two sessions x two byte-identical IFs of 3600 s -> 7200 s per pol."""
     # Setup: averaging is irrelevant here; stub it out.
     cfg = _combine_cfg(tmp_path, (1, 2))
-    monkeypatch.setattr(combine, "frame_aware_average",
-                        lambda specs, **kw: specs[0])
+    monkeypatch.setattr(
+        combine, "frame_aware_average", lambda specs, **kw: specs[0]
+    )
     # Two sessions ...
     for s in ("s01", "s02"):
         # ... times two duplicate IFs, all 3600 s and co-pointed.
@@ -486,12 +528,14 @@ def test_combine_exposure_divides_duplicate_ifs(tmp_path, monkeypatch):
     assert res["qa"][0]["n_session_spectra"] == 4
 
 
-def test_combine_exposure_with_a_missing_duplicate_payload(tmp_path,
-                                                           monkeypatch):
+def test_combine_exposure_with_a_missing_duplicate_payload(
+    tmp_path, monkeypatch
+):
     """s02's IF2 payload is missing: on-source time is still 2 x 3600 s."""
     cfg = _combine_cfg(tmp_path, (1, 2))
-    monkeypatch.setattr(combine, "frame_aware_average",
-                        lambda specs, **kw: specs[0])
+    monkeypatch.setattr(
+        combine, "frame_aware_average", lambda specs, **kw: specs[0]
+    )
     _write_payload(cfg.cache_dir, "s01", "p1", 1, 0, 300.0, 40.0)
     _write_payload(cfg.cache_dir, "s01", "p1", 2, 0, 300.0, 40.0)
     _write_payload(cfg.cache_dir, "s02", "p1", 1, 0, 300.0, 40.0)
@@ -576,8 +620,11 @@ def test_frame_aware_average_single_input_is_passthrough():
     assert frame_aware_average([a]) is a
 
 
-@pytest.mark.xfail(strict=True, reason="review finding C-R3: missing TSYS "
-                   "falls back to w = 1.0, off the EXPOSURE/TSYS**2 scale")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding C-R3: missing TSYS "
+    "falls back to w = 1.0, off the EXPOSURE/TSYS**2 scale",
+)
 def test_frame_aware_average_missing_tsys_does_not_dominate():
     """An input without TSYS should not outweigh an equal-exposure input
     with a valid TSYS (currently it gets 1.0 vs 0.25, i.e. 80%)."""
@@ -596,8 +643,9 @@ def test_frame_aware_average_flux_matches_data_with_real_dysh():
     b = Spectrum.fake_spectrum(nchan=256, seed=2)
     ax = a.spectral_axis
     df = np.diff(ax.to_value(u.Hz))[0]
-    b._spectral_axis = ax.replicate(value=ax.to_value(u.Hz) + 5 * df,
-                                    unit=u.Hz)
+    b._spectral_axis = ax.replicate(
+        value=ax.to_value(u.Hz) + 5 * df, unit=u.Hz
+    )
     # Both masked at their OWN channels 100-102 (a topocentric carrier).
     for s in (a, b):
         s._data[100:103] = np.nan
@@ -618,8 +666,9 @@ def test_frame_aware_average_weights_follow_the_true_frame():
     b = Spectrum.fake_spectrum(nchan=256, seed=2)
     ax = a.spectral_axis
     df = np.diff(ax.to_value(u.Hz))[0]
-    b._spectral_axis = ax.replicate(value=ax.to_value(u.Hz) + 5 * df,
-                                    unit=u.Hz)
+    b._spectral_axis = ax.replicate(
+        value=ax.to_value(u.Hz) + 5 * df, unit=u.Hz
+    )
     b._data[100:103] = np.nan
     b._mask[100:103] = True
     wa = float(np.ma.getdata(a.weights)[0])
@@ -650,8 +699,10 @@ def _cat(tmp_path, rows):
 def test_catalogue_missing_column_is_rejected(tmp_path):
     """Dropping a required column raises and names it."""
     p = tmp_path / "cat.csv"
-    p.write_text("position,line,v_kms_lo,v_kms_hi,reason,source_document\n"
-                 "A,OH1667,1,2,r,s\n")
+    p.write_text(
+        "position,line,v_kms_lo,v_kms_hi,reason,source_document\n"
+        "A,OH1667,1,2,r,s\n"
+    )
     # The error must name the dropped column.
     with pytest.raises(ValueError, match="v_kms_peak"):
         load_known_artifacts(p)
@@ -667,8 +718,9 @@ def test_catalogue_whitespace_source_is_rejected(tmp_path):
 
 def test_catalogue_multiple_rows_for_one_pair_are_ored(tmp_path):
     """Two windows for the same pair mark both ranges."""
-    df = load_known_artifacts(_cat(tmp_path, "A,OH1667,1,0,2,r,s\n"
-                                             "A,OH1667,11,10,12,r,s\n"))
+    df = load_known_artifacts(
+        _cat(tmp_path, "A,OH1667,1,0,2,r,s\n" "A,OH1667,11,10,12,r,s\n")
+    )
     m = in_artifact_window(df, "A", "OH1667", [-1.0, 1.0, 5.0, 11.0, 13.0])
     assert list(m) == [False, True, False, True, False]
     assert artifact_pairs(df) == {("A", "OH1667")}
@@ -679,14 +731,23 @@ def test_resolve_reports_missing(tmp_path):
     uncatalogued pair ignores the fallback."""
     df = load_known_artifacts(_cat(tmp_path, "A,OH1667,1,0,2,r,s\n"))
     fb = (np.zeros(3), np.ones(3))
-    assert resolve_spectrum("B", "OH1667", None, fb, df) == (None, None,
-                                                             "missing")
-    assert resolve_spectrum("A", "OH1667", None, None, df) == (None, None,
-                                                               "missing")
+    assert resolve_spectrum("B", "OH1667", None, fb, df) == (
+        None,
+        None,
+        "missing",
+    )
+    assert resolve_spectrum("A", "OH1667", None, None, df) == (
+        None,
+        None,
+        "missing",
+    )
 
 
-@pytest.mark.xfail(strict=True, reason="review finding C-R8: a NaN velocity "
-                   "bound passes validation and then masks nothing")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding C-R8: a NaN velocity "
+    "bound passes validation and then masks nothing",
+)
 def test_catalogue_rejects_a_missing_velocity_bound(tmp_path):
     """An empty v_kms_lo must be refused like an inverted window."""
     # A NaN lower bound should be refused (currently it is accepted).

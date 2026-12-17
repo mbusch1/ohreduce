@@ -6,6 +6,7 @@ spectrum; passing an all-False mask must change nothing; postbaseline_all
 must process non-OH lines declared in cfg.windows; and use_csv_mask=True
 must feed the prebaseline CSV's rfi_mask column through.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -30,7 +31,7 @@ def test_finalize_extra_exclude_masks_and_protects_fit(tmp_path):
     """Upstream-masked channels are flagged, NaN, and kept out of the fit."""
     # Setup: a 0.5 K spike outside the protect window, masked upstream.
     cfg = make_cfg(tmp_path)
-    spike_v = cfg.analysis_kms[1] - 30.0     # outside protect window
+    spike_v = cfg.analysis_kms[1] - 30.0  # outside protect window
     v, y = _synth(cfg, spike_at=spike_v, amp=0.5)
     extra = np.abs(v - spike_v) < 1.5
 
@@ -58,14 +59,16 @@ def test_finalize_extra_exclude_default_unchanged(tmp_path):
 def test_postbaseline_all_processes_non_oh_lines(tmp_path):
     """An HI window is processed (the old *_OH*_* glob skipped it)."""
     # Setup: an HI-only project with one prebaseline CSV.
-    cfg = make_cfg(tmp_path,
-                   windows={"IF0_HI": {"ifnums": [0], "lines": ["HI"]}},
-                   restfreqs={"HI": 1.42040575e9})
+    cfg = make_cfg(
+        tmp_path,
+        windows={"IF0_HI": {"ifnums": [0], "lines": ["HI"]}},
+        restfreqs={"HI": 1.42040575e9},
+    )
     cfg.pre_dir.mkdir(parents=True)
     v, y = _synth(cfg)
-    pd.DataFrame({"velocity_kms": v, "Ta_K": y,
-                  "rfi_mask": np.zeros(v.size, int)}).to_csv(
-        cfg.pre_dir / "p1_HI_II.csv", index=False)
+    pd.DataFrame(
+        {"velocity_kms": v, "Ta_K": y, "rfi_mask": np.zeros(v.size, int)}
+    ).to_csv(cfg.pre_dir / "p1_HI_II.csv", index=False)
 
     # Action + assert: both products and a QA row for line HI exist.
     products.postbaseline_all(cfg, verbose=False)
@@ -83,9 +86,9 @@ def test_postbaseline_all_use_csv_mask(tmp_path):
     spike_v = cfg.analysis_kms[1] - 30.0
     v, y = _synth(cfg, spike_at=spike_v, amp=0.5)
     mask = (np.abs(v - spike_v) < 1.5).astype(int)
-    pd.DataFrame({"velocity_kms": v, "Ta_K": y,
-                  "rfi_mask": mask}).to_csv(
-        cfg.pre_dir / "p1_OH1667_II.csv", index=False)
+    pd.DataFrame({"velocity_kms": v, "Ta_K": y, "rfi_mask": mask}).to_csv(
+        cfg.pre_dir / "p1_OH1667_II.csv", index=False
+    )
 
     # Action.
     products.postbaseline_all(cfg, verbose=False, use_csv_mask=True)

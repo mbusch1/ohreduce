@@ -5,6 +5,7 @@ toward l = 108 gives the published R_gal; rgal_of_v and v_of_rgal are
 exact inverses on second-quadrant outer-Galaxy velocities; and the
 outer-Galaxy distance root is positive.
 """
+
 import numpy as np
 from ohreduce.analysis.kinematics import rgal_of_v, dist_of_rgal, v_of_rgal
 

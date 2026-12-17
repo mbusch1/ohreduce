@@ -4,6 +4,7 @@ Pins down calibrate.select_scans: no selector means "keep every scan",
 the selector receives (sdf, src, scans, ifnum) unchanged, an empty
 result means "skip this (source, IF)", and the output is coerced to int.
 """
+
 import pytest
 
 from ohreduce.calibrate import select_scans
@@ -25,6 +26,7 @@ def test_select_scans_noop_without_selector(tmp_path):
 
 def test_select_scans_applies_selector(tmp_path):
     """The selector gets the caller's arguments and its result is used."""
+
     # Setup: a selector that checks what it is passed and keeps even scans.
     def keep_even(sdf, src, scans, ifnum):
         """Keep even scan numbers; assert the arguments are passed through."""
@@ -47,8 +49,9 @@ def test_select_scans_empty_means_skip(tmp_path):
 def test_select_scans_casts_to_int(tmp_path):
     """String/float scan numbers from a selector come back as int."""
     # Setup: a selector returning a str and a float.
-    cfg = make_cfg(tmp_path,
-                   scan_selector=lambda sdf, src, scans, ifnum: ["7", 8.0])
+    cfg = make_cfg(
+        tmp_path, scan_selector=lambda sdf, src, scans, ifnum: ["7", 8.0]
+    )
     # Action.
     out = select_scans(cfg, None, "M31-1", [7, 8], 0)
     # Assert: values and types.

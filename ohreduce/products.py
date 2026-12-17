@@ -5,14 +5,14 @@ Usage::
     from ohreduce import combine, products
 
     res = combine.combine_position(cfg, "108+1", "IF12_OH")
-    products.save_prebaseline(cfg, res)            # prebaseline/*.fits, *.csv
-    products.postbaseline_all(cfg)                 # stage 3: every prebaseline CSV
+    products.save_prebaseline(cfg, res)        # prebaseline/*.fits, *.csv
+    products.postbaseline_all(cfg)             # stage 3: every prebaseline CSV
 
     v, t = products.read_post(cfg, "108+1", "OH1667")          # II, 1 km/s, K
     v, t = products.read_post(cfg, "108+1", "OH1667", pol="XX", kms1=False)
 
     import pandas as pd
-    qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")      # rms per product
+    qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")    # rms per product
 
 Products (all under ``cfg.reduced_dir``):
 
@@ -41,6 +41,7 @@ History: extracted from the AGBT19A_484 project's ``reduction/pipeline.py``
 (``save_prebaseline``), ``reduction/postprocess.py`` (``postbaseline_all``)
 and ``reduction/surfdens.py`` (``_read_post``); arithmetic unchanged.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -78,20 +79,25 @@ def save_prebaseline(cfg, result, protect_kms=None):
     outdir = cfg.pre_dir
     outdir.mkdir(parents=True, exist_ok=True)
     win_cfg = cfg.windows[result["window"]]
-    line_restfreqs = [cfg.restfreqs[l] for l in win_cfg["lines"]]
+    line_restfreqs = [cfg.restfreqs[ln] for ln in win_cfg["lines"]]
     name = result["name"]
 
     # stage2_channel_mask reads protect_kms off cfg; when the caller wants a
     # different window than cfg's default, thread it through a copy of cfg
     # rather than duplicating the mask arithmetic here.
-    mask_cfg = cfg if protect_kms is None else dataclasses.replace(
-        cfg, protect_kms=protect_kms)
+    mask_cfg = (
+        cfg
+        if protect_kms is None
+        else dataclasses.replace(cfg, protect_kms=protect_kms)
+    )
     # Per-line ranges only when the window declares them and no override
     # is given; None keeps the historical cfg.protect_kms for every line.
     line_protect = None
     if protect_kms is None and "protect_kms" in win_cfg:
-        line_protect = [cfg.line_protect_kms(result["window"], l)
-                        for l in win_cfg["lines"]]
+        line_protect = [
+            cfg.line_protect_kms(result["window"], ln)
+            for ln in win_cfg["lines"]
+        ]
     # Fold ghosts protected too (window "protect_ghosts"): every line's
     # range at -+throw, each on its own line's axis.
     if protect_kms is None and win_cfg.get("protect_ghosts"):
@@ -125,15 +131,22 @@ def save_prebaseline(cfg, result, protect_kms=None):
             vel = baseline.velocity_kms(spec, rf)
             y = np.asarray(spec.flux.value, float)
             y_m, mask, prot = baseline.stage2_channel_mask(
-                mask_cfg, spec, line_restfreqs, line_protect=line_protect,
-                nan_fill=getattr(cfg, "combined_mask_fill", "median"))
-            pd.DataFrame({
-                "velocity_kms": vel, "Ta_K": y,
-                "freq_Hz": spec.spectral_axis.to(u.Hz).value,
-                "Ta_K_rfi_masked": y_m,
-                "rfi_mask": mask.astype(int),
-                "protected": prot.astype(int),
-            }).to_csv(f"{base}.csv", index=False)
+                mask_cfg,
+                spec,
+                line_restfreqs,
+                line_protect=line_protect,
+                nan_fill=getattr(cfg, "combined_mask_fill", "median"),
+            )
+            pd.DataFrame(
+                {
+                    "velocity_kms": vel,
+                    "Ta_K": y,
+                    "freq_Hz": spec.spectral_axis.to(u.Hz).value,
+                    "Ta_K_rfi_masked": y_m,
+                    "rfi_mask": mask.astype(int),
+                    "protected": prot.astype(int),
+                }
+            ).to_csv(f"{base}.csv", index=False)
             written.append(base.name)
     return written
 
@@ -163,14 +176,14 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
     post_dir = cfg.post_dir
     post_dir.mkdir(parents=True, exist_ok=True)
     # Every line of every window, then every prebaseline CSV for it.
-    lines = sorted({l for w in cfg.windows.values() for l in w["lines"]})
+    lines = sorted({ln for w in cfg.windows.values() for ln in w["lines"]})
     # Protected range(s) and window per line, from the first window that
     # lists it.
     protect_of, window_of = {}, {}
     for wname, w in cfg.windows.items():
-        for l in w["lines"]:
-            protect_of.setdefault(l, cfg.protect_ranges(wname, l))
-            window_of.setdefault(l, wname)
+        for ln in w["lines"]:
+            protect_of.setdefault(ln, cfg.protect_ranges(wname, ln))
+            window_of.setdefault(ln, wname)
     csvs = sorted(c for line in lines for c in pre_dir.glob(f"*_{line}_*.csv"))
     qa = []
     # Baseline each prebaseline CSV independently into one post CSV.
@@ -178,8 +191,11 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
         df = pd.read_csv(csv)
         # Optional upstream mask, aligned to the CSV rows (finalize
         # re-sorts it together with the velocity axis).
-        extra = (df["rfi_mask"].to_numpy().astype(bool)
-                 if use_csv_mask and "rfi_mask" in df else None)
+        extra = (
+            df["rfi_mask"].to_numpy().astype(bool)
+            if use_csv_mask and "rfi_mask" in df
+            else None
+        )
         # Line key from the file name (line and pol carry no underscores).
         csv_line = csv.stem.rsplit("_", 2)[1]
         # Window options: a whole-band fit span (from the CSV's frequency
@@ -188,41 +204,59 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
         fit_kms = None
         if win.get("fit_band"):
             if "freq_Hz" not in df:
-                raise ValueError(f"{csv.name}: fit_band needs the freq_Hz column "
-                                 "(re-run save_prebaseline)")
-            fit_kms = cfg.fit_band_kms(window_of[csv_line], csv_line,
-                                       df["freq_Hz"].values)
-        res = baseline.finalize(cfg, df["velocity_kms"].values,
-                                 df["Ta_K"].values, l2_lambda=l2_lambda,
-                                 extra_exclude=extra,
-                                 protect_kms=protect_of.get(csv_line, cfg.protect_kms),
-                                 order=win.get("baseline_order"), fit_kms=fit_kms)
+                raise ValueError(
+                    f"{csv.name}: fit_band needs the freq_Hz column "
+                    "(re-run save_prebaseline)"
+                )
+            fit_kms = cfg.fit_band_kms(
+                window_of[csv_line], csv_line, df["freq_Hz"].values
+            )
+        res = baseline.finalize(
+            cfg,
+            df["velocity_kms"].values,
+            df["Ta_K"].values,
+            l2_lambda=l2_lambda,
+            extra_exclude=extra,
+            protect_kms=protect_of.get(csv_line, cfg.protect_kms),
+            order=win.get("baseline_order"),
+            fit_kms=fit_kms,
+        )
         # Native-resolution product (same file name, post_dir).
-        out = pd.DataFrame({
-            "velocity_kms": res["v"],
-            "Ta_K_basesub": res["ysub"],
-            "Ta_K_clean": res["yclean"],
-            "baseline_K": res["baseline"],
-            "rfi_mask": res["mask"].astype(int),
-        })
+        out = pd.DataFrame(
+            {
+                "velocity_kms": res["v"],
+                "Ta_K_basesub": res["ysub"],
+                "Ta_K_clean": res["yclean"],
+                "baseline_K": res["baseline"],
+                "rfi_mask": res["mask"].astype(int),
+            }
+        )
         out.to_csv(post_dir / csv.name, index=False)
         # Smoothed/decimated product (target_kms grid, 1 km/s default).
-        pd.DataFrame({"velocity_kms": res["v1"],
-                      "Ta_K_clean": res["y1"]}).to_csv(
-            post_dir / csv.name.replace(".csv", "_1kms.csv"), index=False)
+        pd.DataFrame(
+            {"velocity_kms": res["v1"], "Ta_K_clean": res["y1"]}
+        ).to_csv(post_dir / csv.name.replace(".csv", "_1kms.csv"), index=False)
         # QA row; the name/line/pol split relies on line and pol carrying
         # no underscores (the position name may).
         stem = csv.stem  # e.g. 108+1_OH1667_II
         name, line, pol = stem.rsplit("_", 2)
-        qa.append(dict(name=name, line=line, pol=pol,
-                       rms_native_mK=1e3 * res["rms_native"],
-                       rms_1kms_mK=1e3 * res["rms1"],
-                       n_rfi_chan=res["n_flagged"]))
+        qa.append(
+            dict(
+                name=name,
+                line=line,
+                pol=pol,
+                rms_native_mK=1e3 * res["rms_native"],
+                rms_1kms_mK=1e3 * res["rms1"],
+                n_rfi_chan=res["n_flagged"],
+            )
+        )
         # Note: the "~1.1 km/s" label is historical; the grid is target_kms.
         if verbose:
-            print(f"  {stem}: rms {1e3*res['rms_native']:.1f} mK native, "
-                  f"{1e3*res['rms1']:.2f} mK at ~1.1 km/s, "
-                  f"{res['n_flagged']} RFI chans")
+            print(
+                f"  {stem}: rms {1e3*res['rms_native']:.1f} mK native, "
+                f"{1e3*res['rms1']:.2f} mK at ~1.1 km/s, "
+                f"{res['n_flagged']} RFI chans"
+            )
     qadf = pd.DataFrame(qa)
     qadf.to_csv(post_dir / "postbaseline_qa.csv", index=False)
 

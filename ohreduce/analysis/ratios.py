@@ -5,8 +5,9 @@ Usage::
 
     from ohreduce.analysis import ratios
 
-    peaks = ratios.peak_ratios(cfg)                         # writes line_ratios.csv
-    radial = ratios.ratio_vs_rgal(cfg, name_to_galactic)    # writes ratio_vs_Rgal.csv
+    peaks = ratios.peak_ratios(cfg)        # writes line_ratios.csv
+    # writes ratio_vs_Rgal.csv
+    radial = ratios.ratio_vs_rgal(cfg, name_to_galactic)
     # both write into cfg.reduced_dir; LTE: 1665/1667 = 5/9, 1720/1667 = 1/9
 
 Extracted from the AGBT19A_484 project's ``reduction/line_ratios.py``.  The
@@ -28,6 +29,7 @@ but the two CSV writers are otherwise verbatim (arithmetic unchanged):
 project extra (not a ``ProjectConfig`` field, see columns.py) so callers
 inject their own.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -35,12 +37,12 @@ from .. import products
 from ..baseline import mad_sigma
 from .kinematics import rgal_of_v
 
-SMOOTH_KMS = 5               # boxcar for the peak-ratio measurement
+SMOOTH_KMS = 5  # boxcar for the peak-ratio measurement
 # R_gal bin edges, kpc: 8.5, 10.0, ..., 19.0 (7 bins of 1.5 kpc).
 RBIN_EDGES = np.arange(8.5, 20.0, 1.5)
 # Optically thin LTE intensities 1612:1665:1667:1720 = 1:5:9:1, so
 # W(1667)/W(1665) = 9/5 = 1.8 and T(1720)/T(1667) = 1/9.
-LTE_RATIO = 9.0 / 5.0        # W(1667)/W(1665) in LTE
+LTE_RATIO = 9.0 / 5.0  # W(1667)/W(1665) in LTE
 
 
 def _smooth(y, w):
@@ -101,8 +103,11 @@ def peak_ratios(cfg):
             # Ratio and its quadrature error; if the line is exactly 0 the
             # relative-error form is undefined, so fall back to e_l / T67.
             r = tl / t67
-            er = abs(r) * np.sqrt((el / tl) ** 2 + (e67 / t67) ** 2) \
-                if tl != 0 else el / t67
+            er = (
+                abs(r) * np.sqrt((el / tl) ** 2 + (e67 / t67) ** 2)
+                if tl != 0
+                else el / t67
+            )
             # Floor the error at e_l / |T67| (the 1-sigma ratio error
             # for a non-detection of the weaker line).
             row[f"r_{key}_67"] = round(r, 2)
@@ -165,13 +170,23 @@ def ratio_vs_rgal(cfg, name_to_galactic):
     for i in np.where(keep)[0]:
         # 2-sigma 1665 detection -> measured ratio, else a lower limit.
         det65 = W65[i] > 2 * e65[i]
-        rows.append(dict(
-            R_mid=mid[i], W67=W67[i], e67=e67[i], W65=W65[i], e65=e65[i],
-            ratio=W67[i] / W65[i] if det65 else np.nan,
-            eratio=(W67[i] / W65[i]) * np.sqrt((e67[i] / W67[i]) ** 2 +
-                                               (e65[i] / W65[i]) ** 2)
-                   if det65 else np.nan,
-            ratio_lower_limit=np.nan if det65 else W67[i] / (2 * e65[i])))
+        rows.append(
+            dict(
+                R_mid=mid[i],
+                W67=W67[i],
+                e67=e67[i],
+                W65=W65[i],
+                e65=e65[i],
+                ratio=W67[i] / W65[i] if det65 else np.nan,
+                eratio=(
+                    (W67[i] / W65[i])
+                    * np.sqrt((e67[i] / W67[i]) ** 2 + (e65[i] / W65[i]) ** 2)
+                    if det65
+                    else np.nan
+                ),
+                ratio_lower_limit=np.nan if det65 else W67[i] / (2 * e65[i]),
+            )
+        )
     df = pd.DataFrame(rows)
     df.to_csv(cfg.reduced_dir / "ratio_vs_Rgal.csv", index=False)
     return df

@@ -1,5 +1,6 @@
 # tests/test_version.py
 """ohreduce.__version__ must match the version declared in pyproject.toml."""
+
 import tomllib
 from pathlib import Path
 

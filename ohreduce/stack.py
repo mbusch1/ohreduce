@@ -37,6 +37,7 @@ Usage::
 
 Products go to ``{reduced_dir}/rrl_stack/``.
 """
+
 import re
 
 import numpy as np
@@ -47,14 +48,17 @@ from .products import read_post
 
 
 def rrl_lines(cfg, element="C", greek="a"):
-    """RRL line keys of ``element`` (e.g. "C156a") in ``cfg.windows``, sorted by n.
+    """RRL line keys of ``element`` (e.g. "C156a") in ``cfg.windows``, sorted
+    by n.
 
     Keys follow ``ohreduce.rrl.line_key``: element, n, greek letter.  "H" does
     not match "He" lines.
     """
     pat = re.compile(rf"^{re.escape(element)}(\d+){re.escape(greek)}$")
-    found = {l for w in cfg.windows.values() for l in w["lines"] if pat.match(l)}
-    return sorted(found, key=lambda l: int(pat.match(l).group(1)))
+    found = {
+        ln for w in cfg.windows.values() for ln in w["lines"] if pat.match(ln)
+    }
+    return sorted(found, key=lambda ln: int(pat.match(ln).group(1)))
 
 
 def _n_of(line):
@@ -64,7 +68,11 @@ def _n_of(line):
 
 def _as_ranges(protect):
     """One (lo, hi) or a list of them -> list of (lo, hi)."""
-    return [tuple(protect)] if np.ndim(protect) == 1 else [tuple(r) for r in protect]
+    return (
+        [tuple(protect)]
+        if np.ndim(protect) == 1
+        else [tuple(r) for r in protect]
+    )
 
 
 def _bin(v, y, edges, min_cover=0.5):
@@ -89,8 +97,18 @@ def _bin(v, y, edges, min_cover=0.5):
     return out
 
 
-def stack_rrl(cfg, name, element="C", pol="II", dv_kms=1.0, v_range=None,
-              lines=None, exclude=(), save=True, greek="a"):
+def stack_rrl(
+    cfg,
+    name,
+    element="C",
+    pol="II",
+    dv_kms=1.0,
+    v_range=None,
+    lines=None,
+    exclude=(),
+    save=True,
+    greek="a",
+):
     """Noise-weighted stack of one element's RRLs for position ``name``.
 
     Each line's native post-baseline product (``read_post(..., kms1=False)``,
@@ -111,7 +129,7 @@ def stack_rrl(cfg, name, element="C", pol="II", dv_kms=1.0, v_range=None,
     plus a STACK row).
     """
     lines = rrl_lines(cfg, element, greek) if lines is None else list(lines)
-    lines = [l for l in lines if l not in set(exclude)]
+    lines = [ln for ln in lines if ln not in set(exclude)]
     if not lines:
         raise ValueError("no lines to stack")
     lo, hi = cfg.analysis_kms if v_range is None else v_range
@@ -127,8 +145,14 @@ def stack_rrl(cfg, name, element="C", pol="II", dv_kms=1.0, v_range=None,
         protect += _as_ranges(prot)
         rms = offline_rms(vc, yb, prot)
         ys.append(yb)
-        rows.append(dict(line=line, n=_n_of(line), rms_K=rms,
-                         weight=1.0 / rms**2 if rms > 0 else 0.0))
+        rows.append(
+            dict(
+                line=line,
+                n=_n_of(line),
+                rms_K=rms,
+                weight=1.0 / rms**2 if rms > 0 else 0.0,
+            )
+        )
     table = pd.DataFrame(rows)
     Y = np.vstack(ys)
     W = table["weight"].to_numpy()[:, None] * np.isfinite(Y)
@@ -139,23 +163,45 @@ def stack_rrl(cfg, name, element="C", pol="II", dv_kms=1.0, v_range=None,
     n_lines = np.isfinite(Y).sum(axis=0)
     protect = sorted(set(protect))
     w = table["weight"].to_numpy()
-    res = dict(v=vc, y=ystack, n_lines=n_lines,
-               rms=offline_rms(vc, ystack, protect),
-               rms_expected=float(1.0 / np.sqrt(w.sum())),
-               n_eff=float((w * table["n"]).sum() / w.sum()),
-               protect=protect, lines=lines, table=table)
+    res = dict(
+        v=vc,
+        y=ystack,
+        n_lines=n_lines,
+        rms=offline_rms(vc, ystack, protect),
+        rms_expected=float(1.0 / np.sqrt(w.sum())),
+        n_eff=float((w * table["n"]).sum() / w.sum()),
+        protect=protect,
+        lines=lines,
+        table=table,
+    )
     # Optional products: the stacked spectrum and a per-line summary.
     if save:
         out = cfg.reduced_dir / "rrl_stack"
         out.mkdir(parents=True, exist_ok=True)
         base = out / f"{name}_{element}RRL_stack_{pol}"
-        pd.DataFrame({"velocity_kms": vc, "Ta_K": ystack,
-                      "n_lines": n_lines}).to_csv(f"{base}.csv", index=False)
-        summ = pd.concat([table, pd.DataFrame([dict(
-            line="STACK", n=res["n_eff"], rms_K=res["rms"],
-            weight=w.sum())])], ignore_index=True)
+        pd.DataFrame(
+            {"velocity_kms": vc, "Ta_K": ystack, "n_lines": n_lines}
+        ).to_csv(f"{base}.csv", index=False)
+        summ = pd.concat(
+            [
+                table,
+                pd.DataFrame(
+                    [
+                        dict(
+                            line="STACK",
+                            n=res["n_eff"],
+                            rms_K=res["rms"],
+                            weight=w.sum(),
+                        )
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
         summ["rms_expected_K"] = np.nan
-        summ.loc[summ["line"] == "STACK", "rms_expected_K"] = res["rms_expected"]
+        summ.loc[summ["line"] == "STACK", "rms_expected_K"] = res[
+            "rms_expected"
+        ]
         summ.to_csv(f"{base}_summary.csv", index=False)
     return res
 
@@ -194,8 +240,18 @@ def line_integral(v, y, w_kms, protect, min_cover=0.8):
     return W, err
 
 
-def jackknife_n(cfg, name, w_kms, element="C", pol="II", dv_kms=1.0,
-                v_range=None, nsigma=3.5, save=True, greek="a"):
+def jackknife_n(
+    cfg,
+    name,
+    w_kms,
+    element="C",
+    pol="II",
+    dv_kms=1.0,
+    v_range=None,
+    nsigma=3.5,
+    save=True,
+    greek="a",
+):
     """Drop-one-line test of the RRL stack over n.
 
     For each line i, z_i = (W_i - W_rest) / sqrt(err_i^2 + err_rest^2), where
@@ -213,43 +269,79 @@ def jackknife_n(cfg, name, w_kms, element="C", pol="II", dv_kms=1.0,
     ``{reduced_dir}/rrl_stack/{name}_{element}RRL_jackknife_n_{pol}.csv``.
     """
     lines = rrl_lines(cfg, element, greek)
-    kw = dict(element=element, pol=pol, dv_kms=dv_kms, v_range=v_range,
-              save=False, greek=greek)
-    alone = {l: stack_rrl(cfg, name, lines=[l], **kw) for l in lines}
-    rows = {l: dict(line=l, n=_n_of(l), flag=False, removed_in=0) for l in lines}
+    kw = dict(
+        element=element,
+        pol=pol,
+        dv_kms=dv_kms,
+        v_range=v_range,
+        save=False,
+        greek=greek,
+    )
+    alone = {ln: stack_rrl(cfg, name, lines=[ln], **kw) for ln in lines}
+    rows = {
+        ln: dict(line=ln, n=_n_of(ln), flag=False, removed_in=0)
+        for ln in lines
+    }
     active = list(lines)
     npass = 0
     # Iterate: test every active line, remove the worst outlier, repeat.
     while True:
         npass += 1
         z = {}
-        for l in active:
-            a = alone[l]
+        for ln in active:
+            a = alone[ln]
             Wl, el = line_integral(a["v"], a["y"], w_kms, a["protect"])
-            r = stack_rrl(cfg, name, lines=[x for x in active if x != l], **kw)
+            r = stack_rrl(
+                cfg, name, lines=[x for x in active if x != ln], **kw
+            )
             Wr, er = line_integral(r["v"], r["y"], w_kms, r["protect"])
-            z[l] = (Wl - Wr) / np.hypot(el, er)
-            rows[l].update(W_line=Wl, err_line=el, W_rest=Wr, err_rest=er, z=z[l])
-            rows[l].setdefault("z_first", z[l])
-        worst = max(active, key=lambda l: abs(z[l]) if np.isfinite(z[l]) else -1)
+            z[ln] = (Wl - Wr) / np.hypot(el, er)
+            rows[ln].update(
+                W_line=Wl, err_line=el, W_rest=Wr, err_rest=er, z=z[ln]
+            )
+            rows[ln].setdefault("z_first", z[ln])
+        worst = max(
+            active, key=lambda ln: abs(z[ln]) if np.isfinite(z[ln]) else -1
+        )
         # Stop when everything passes or too few lines would remain.
         if not (abs(z[worst]) > nsigma) or len(active) <= 3:
             break
         rows[worst].update(flag=True, removed_in=npass)
         active.remove(worst)
-    cols = ["line", "n", "W_line", "err_line", "W_rest", "err_rest", "z",
-            "z_first", "flag", "removed_in"]
-    tab = pd.DataFrame([rows[l] for l in lines])[cols]
+    cols = [
+        "line",
+        "n",
+        "W_line",
+        "err_line",
+        "W_rest",
+        "err_rest",
+        "z",
+        "z_first",
+        "flag",
+        "removed_in",
+    ]
+    tab = pd.DataFrame([rows[ln] for ln in lines])[cols]
     # Optional CSV next to the stack products.
     if save:
         out = cfg.reduced_dir / "rrl_stack"
         out.mkdir(parents=True, exist_ok=True)
-        tab.to_csv(out / f"{name}_{element}RRL_jackknife_n_{pol}.csv", index=False)
+        tab.to_csv(
+            out / f"{name}_{element}RRL_jackknife_n_{pol}.csv", index=False
+        )
     return tab
 
 
-def jackknife_halves(cfg_a, cfg_b, name, w_kms, element="C", pol="II",
-                     dv_kms=1.0, v_range=None, greek="a"):
+def jackknife_halves(
+    cfg_a,
+    cfg_b,
+    name,
+    w_kms,
+    element="C",
+    pol="II",
+    dv_kms=1.0,
+    v_range=None,
+    greek="a",
+):
     """Compare the RRL stacks of two independent reductions (session halves).
 
     ``cfg_a``/``cfg_b`` are ProjectConfigs that differ in ``reduced_dir``
@@ -260,14 +352,28 @@ def jackknife_halves(cfg_a, cfg_b, name, w_kms, element="C", pol="II",
     cancels), ``rms_diff`` (off-line rms of diff), ``rms_a``, ``rms_b``.
     """
     v_range = cfg_a.analysis_kms if v_range is None else v_range
-    kw = dict(element=element, pol=pol, dv_kms=dv_kms, v_range=v_range,
-              save=False, greek=greek)
+    kw = dict(
+        element=element,
+        pol=pol,
+        dv_kms=dv_kms,
+        v_range=v_range,
+        save=False,
+        greek=greek,
+    )
     a = stack_rrl(cfg_a, name, **kw)
     b = stack_rrl(cfg_b, name, **kw)
     Wa, ea = line_integral(a["v"], a["y"], w_kms, a["protect"])
     Wb, eb = line_integral(b["v"], b["y"], w_kms, b["protect"])
     diff = 0.5 * (a["y"] - b["y"])
-    return dict(W_a=Wa, err_a=ea, W_b=Wb, err_b=eb,
-                z=(Wa - Wb) / np.hypot(ea, eb), v=a["v"], diff=diff,
-                rms_diff=offline_rms(a["v"], diff, a["protect"]),
-                rms_a=a["rms"], rms_b=b["rms"])
+    return dict(
+        W_a=Wa,
+        err_a=ea,
+        W_b=Wb,
+        err_b=eb,
+        z=(Wa - Wb) / np.hypot(ea, eb),
+        v=a["v"],
+        diff=diff,
+        rms_diff=offline_rms(a["v"], diff, a["protect"]),
+        rms_a=a["rms"],
+        rms_b=b["rms"],
+    )

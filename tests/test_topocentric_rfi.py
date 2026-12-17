@@ -7,6 +7,7 @@ topocentric axis (optionally with the two fold ghosts at +-throw), and
 ``fs_throw_hz`` reads that throw from the SIG=T / SIG=F CRVAL1 of an
 SDFITS index.  All inputs are synthetic.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -14,7 +15,8 @@ from ohreduce.calibrate import fs_throw_hz, topocentric_rfi_mask
 
 
 def test_mask_covers_carrier_and_both_fold_ghosts():
-    """With a throw, the carrier AND its ghosts at +-throw are masked, nothing else.
+    """With a throw, the carrier AND its ghosts at +-throw are masked, nothing
+    else.
 
     A carrier present in both FS phases folds into negative copies one
     throw either side; all three +-halfwidth windows must be masked, and
@@ -22,7 +24,7 @@ def test_mask_covers_carrier_and_both_fold_ghosts():
     inclusive ``<= half`` edge.
     """
     # 1 kHz channels covering 1.660-1.680 GHz; one carrier, 4 MHz throw.
-    f = 1.660e9 + np.arange(20000) * 1000.0          # 1 kHz channels
+    f = 1.660e9 + np.arange(20000) * 1000.0  # 1 kHz channels
     m = topocentric_rfi_mask(f, ((1.667555e9, 6e3),), throw_hz=4e6)
     # Carrier and both ghosts fully covered, and only those 39 channels.
     for c0 in (1.667555e9, 1.663555e9, 1.671555e9):
@@ -31,7 +33,8 @@ def test_mask_covers_carrier_and_both_fold_ghosts():
 
 
 def test_mask_without_throw_masks_only_the_carrier():
-    """Without a throw (e.g. not frequency-switched) only the carrier is masked."""
+    """Without a throw (e.g. not frequency-switched) only the carrier is
+    masked."""
     # Same carrier, no throw: a single 13-channel window.
     f = 1.660e9 + np.arange(20000) * 1000.0
     m = topocentric_rfi_mask(f, ((1.667555e9, 6e3),))
@@ -45,14 +48,21 @@ def test_empty_rfi_list_masks_nothing():
 
 
 def test_fs_throw_from_sig_ref_crval1():
-    """The throw is |median CRVAL1(SIG=T) - median CRVAL1(SIG=F)| for the IF/pol.
+    """The throw is |median CRVAL1(SIG=T) - median CRVAL1(SIG=F)| for the
+    IF/pol.
 
     Pins the sign convention (absolute value) and that both scans are used.
     """
     # Two scans, each with a SIG=T and a SIG=F row 4 MHz apart.
-    idx = pd.DataFrame(dict(SCAN=[5, 5, 6, 6], IFNUM=[1] * 4, PLNUM=[0] * 4,
-                            SIG=["T", "F", "T", "F"],
-                            CRVAL1=[1.66468e9, 1.66868e9, 1.66468e9, 1.66868e9]))
+    idx = pd.DataFrame(
+        dict(
+            SCAN=[5, 5, 6, 6],
+            IFNUM=[1] * 4,
+            PLNUM=[0] * 4,
+            SIG=["T", "F", "T", "F"],
+            CRVAL1=[1.66468e9, 1.66868e9, 1.66468e9, 1.66868e9],
+        )
+    )
     assert fs_throw_hz(idx, [5, 6], 1, 0) == 4e6
 
 
@@ -61,12 +71,15 @@ def test_fs_throw_is_none_without_both_phases():
 
     None makes the callers skip fold-ghost masking altogether.
     """
-    idx = pd.DataFrame(dict(SCAN=[5], IFNUM=[1], PLNUM=[0], SIG=["T"], CRVAL1=[1.6e9]))
+    idx = pd.DataFrame(
+        dict(SCAN=[5], IFNUM=[1], PLNUM=[0], SIG=["T"], CRVAL1=[1.6e9])
+    )
     assert fs_throw_hz(idx, [5], 1, 0) is None
 
 
 def test_session_restricted_entry_masks_only_its_sessions():
-    """A 3-tuple entry applies only in its listed sessions; a 2-tuple everywhere.
+    """A 3-tuple entry applies only in its listed sessions; a 2-tuple
+    everywhere.
 
     This lets a carrier that wanders between sessions be masked tightly at
     its measured position (stage 5 / recurring carriers) instead of widely.
@@ -79,4 +92,4 @@ def test_session_restricted_entry_masks_only_its_sessions():
     # Restricted entry: masked in s01, absent in s09; unrestricted: both.
     assert m1[np.abs(f - 1.667552e9) <= 3e3].all()
     assert not m9[np.abs(f - 1.667552e9) <= 3e3].any()
-    assert m9[np.abs(f - 1.668140e9) <= 2e3].all()     # unrestricted entry always
+    assert m9[np.abs(f - 1.668140e9) <= 2e3].all()  # unrestricted entry always

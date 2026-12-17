@@ -9,8 +9,9 @@ Usage::
         l, b = name.split("+")
         return float(l), float(b)
 
-    t = columns.channel_table(cfg, "108+1", name_to_galactic,
-                              haslam_path="haslam408_dsds_Remazeilles2014_ns2048.fits")
+    t = columns.channel_table(
+        cfg, "108+1", name_to_galactic,
+        haslam_path="haslam408_dsds_Remazeilles2014_ns2048.fits")
     t[["v_kms", "R_kpc", "d_kpc", "dNH2_cm2"]]       # one row per channel
     summary = columns.surface_density_summary(
         cfg, name_to_galactic, hi_loader=load_hi,    # optional HI / CO loaders
@@ -55,6 +56,7 @@ projects must be usable in one session):
     per-project I/O).  When a loader is omitted in
     ``surface_density_summary`` that tracer is skipped.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -76,10 +78,10 @@ from .. import products
 # g_u = 5, high-Tex LTE, Rayleigh-Jeans) give 2.22e14.  All N(OH) from this
 # module were ~6% too high before the fix.
 C_LINE = {"OH1667": 2.24e14, "OH1665": 4.032e14}
-X_OH = 1.0e-7            # N(OH)/N(H2)
-X_CO = 2.0e20            # cm^-2 (K km/s)^-1
-C_HI = 1.82e18           # cm^-2 (K km/s)^-1
-TEX_K = 5.0              # fiducial OH excitation temperature
+X_OH = 1.0e-7  # N(OH)/N(H2)
+X_CO = 2.0e20  # cm^-2 (K km/s)^-1
+C_HI = 1.82e18  # cm^-2 (K km/s)^-1
+TEX_K = 5.0  # fiducial OH excitation temperature
 #: GBT main-beam efficiency at 18-21 cm (Boothroyd et al. 2011, A&A 536, A81:
 #: eta_mb = 0.88, aperture efficiency 0.65).  Tmb = Ta / ETA_MB.
 ETA_MB = 0.88
@@ -90,7 +92,7 @@ SIG_PER_NH2 = 1.601e-20  # 2 m_H
 SIG_PER_NHI = 0.8005e-20  # 1 m_H
 
 
-def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):
+def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):  # noqa: E741
     """Continuum at the OH frequency from Haslam 408 MHz (Eos continuum.py).
 
     ``haslam_path`` is the path to the Haslam 408 MHz HEALPix FITS map;
@@ -113,22 +115,37 @@ def tc_1666(l, b, haslam_path, beta=-2.7, nu_mhz=1666.0):
     from astropy.coordinates import SkyCoord
     from astropy.io import fits as _fits
     from astropy_healpix import HEALPix
+
     # Read the HEALPix table and its pixelisation metadata.
     with _fits.open(haslam_path) as hdul:
         data = hdul[1].data["TEMPERATURE"].ravel()
         nside = hdul[1].header["NSIDE"]
         order = hdul[1].header.get("ORDERING", "RING").strip().upper()
     # Nearest HEALPix pixel to (l, b).
-    hp = HEALPix(nside=nside, order="ring" if order == "RING" else "nested",
-                 frame="galactic")
-    idx = hp.skycoord_to_healpix(SkyCoord(l=l*u.deg, b=b*u.deg, frame="galactic"))
+    hp = HEALPix(
+        nside=nside,
+        order="ring" if order == "RING" else "nested",
+        frame="galactic",
+    )
+    idx = hp.skycoord_to_healpix(
+        SkyCoord(l=l * u.deg, b=b * u.deg, frame="galactic")
+    )
     t408 = float(data[idx])
     # Power-law scaling of the non-CMB part from 408 MHz to nu_mhz.
     return (t408 - 2.725) * (nu_mhz / 408.0) ** beta + 2.725
 
 
-def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
-                  vrange=None, tex=TEX_K, eta_mb=ETA_MB, haslam_path=None):
+def channel_table(
+    cfg,
+    name,
+    name_to_galactic,
+    line="OH1667",
+    pol="II",
+    vrange=None,
+    tex=TEX_K,
+    eta_mb=ETA_MB,
+    haslam_path=None,
+):
     """Per-channel R_gal, d, dN(OH), dN(H2) for one position/line.
 
     Reads the 1 km/s postbaseline product (``products.read_post``,
@@ -146,22 +163,28 @@ def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
     per channel (columns name, l, b, v_kms, Ta_K, R_kpc, d_kpc,
     dNoh_cm2, dNH2_cm2, dv, Tc_K).
 
-    ``eta_mb`` is the main-beam efficiency itself (default 0.88, Boothroyd
-    et al. 2011); Ta is DIVIDED by it.  Until 2026-12-17 this argument was a
-    multiplier (default 1.05 ~ 1/0.95); a value > 1 is that old convention
-    and raises ValueError.  Gotchas (review finding D-R3): Tex/(Tex - Tc) blows up or flips
-    sign if Tc >= Tex (inner-Galaxy plane).  Positive-velocity channels in
-    the second quadrant get R < R0 and d_kpc = NaN (no physical distance).
+    ``eta_mb`` is the main-beam efficiency itself (default 0.88, Boothroyd et
+    al. 2011); Ta is DIVIDED by it.  Until 2026-12-17 this argument was a
+    multiplier (default 1.05 ~ 1/0.95); a value > 1 is that old convention and
+    raises ValueError.  Gotchas (review finding D-R3): Tex/(Tex - Tc) blows up
+    or flips sign if Tc >= Tex (inner-Galaxy plane).  Positive-velocity
+    channels in the second quadrant get R < R0 and d_kpc = NaN (no physical
+    distance).
     """
     if not 0.0 < eta_mb <= 1.0:
         raise ValueError(
-            f"eta_mb={eta_mb} is not an efficiency: channel_table now DIVIDES Ta by "
-            "eta_mb (default 0.88, Boothroyd et al. 2011). Before 2026-12-17 it "
-            "multiplied by eta_mb (1.05 ~ 1/0.95); pass the efficiency instead.")
+            f"eta_mb={eta_mb} is not an efficiency: channel_table now DIVIDES "
+            "Ta by "
+            "eta_mb (default 0.88, Boothroyd et al. 2011). Before 2026-12-17 "
+            "it "
+            "multiplied by eta_mb (1.05 ~ 1/0.95); pass the efficiency "
+            "instead."
+        )
     # The continuum map is required for Tc.
     if haslam_path is None:
         raise ValueError("haslam_path is required (Haslam 408 MHz map FITS)")
     from .kinematics import rgal_of_v, dist_of_rgal
+
     l, b = name_to_galactic(name)
     v, ta = products.read_post(cfg, name, line, pol)
     # Restrict to the science (protected) window by default.
@@ -174,17 +197,30 @@ def channel_table(cfg, name, name_to_galactic, line="OH1667", pol="II",
     tc = tc_1666(l, b, haslam_path)
     # Ta -> Tmb: divide by the main-beam efficiency.
     tmb = ta / eta_mb
-    dNoh = C_LINE[line] * (tex / (tex - tc)) * tmb * dv     # cm^-2 per channel
+    dNoh = C_LINE[line] * (tex / (tex - tc)) * tmb * dv  # cm^-2 per channel
     # Kinematic radius and distance of every channel (flat curve).
     R = rgal_of_v(v, l, b, cfg.r0_kpc, cfg.v0_kms)
     d = dist_of_rgal(R, l, b, cfg.r0_kpc)
-    return pd.DataFrame(dict(name=name, l=l, b=b, v_kms=v, Ta_K=ta,
-                             R_kpc=R, d_kpc=d, dNoh_cm2=dNoh,
-                             dNH2_cm2=dNoh / X_OH, dv=dv, Tc_K=tc))
+    return pd.DataFrame(
+        dict(
+            name=name,
+            l=l,
+            b=b,
+            v_kms=v,
+            Ta_K=ta,
+            R_kpc=R,
+            d_kpc=d,
+            dNoh_cm2=dNoh,
+            dNH2_cm2=dNoh / X_OH,
+            dv=dv,
+            Tc_K=tc,
+        )
+    )
 
 
-def channel_table_external(cfg, name, loader, name_to_galactic, tracer="HI",
-                           vrange=None):
+def channel_table_external(
+    cfg, name, loader, name_to_galactic, tracer="HI", vrange=None
+):
     """Per-channel R_gal and dN for an externally-loaded tracer (HI or CO).
 
     ``loader(name) -> DataFrame`` replaces the source's direct
@@ -199,6 +235,7 @@ def channel_table_external(cfg, name, loader, name_to_galactic, tracer="HI",
     default ``cfg.protect_kms``), sorted by velocity.  No distance column.
     """
     from .kinematics import rgal_of_v
+
     l, b = name_to_galactic(name)
     df = loader(name)
     # Pick the brightness column and conversion factor per tracer.
@@ -219,8 +256,9 @@ def channel_table_external(cfg, name, loader, name_to_galactic, tracer="HI",
     v, t = v[srt], t[srt]
     dv = float(np.median(np.diff(v)))
     R = rgal_of_v(v, l, b, cfg.r0_kpc, cfg.v0_kms)
-    out = pd.DataFrame(dict(name=name, l=l, b=b, v_kms=v, T_K=t,
-                            R_kpc=R, dv=dv))
+    out = pd.DataFrame(
+        dict(name=name, l=l, b=b, v_kms=v, T_K=t, R_kpc=R, dv=dv)
+    )
     out[col] = coeff * t * dv
     return out
 
@@ -250,14 +288,27 @@ def binned_profile(tables, ncol, rbins):
             if not m.any():
                 continue
             N = float(np.nansum(t.loc[m, ncol]))
-            rows.append(dict(name=name, b=b,
-                             R_mid=0.5 * (rbins[i] + rbins[i + 1]), N_cm2=N))
+            rows.append(
+                dict(
+                    name=name,
+                    b=b,
+                    R_mid=0.5 * (rbins[i] + rbins[i + 1]),
+                    N_cm2=N,
+                )
+            )
     return pd.DataFrame(rows)
 
 
-def surface_density_summary(cfg, name_to_galactic, rbins=None, line="OH1667",
-                            pol="II", hi_loader=None, co_loader=None,
-                            haslam_path=None):
+def surface_density_summary(
+    cfg,
+    name_to_galactic,
+    rbins=None,
+    line="OH1667",
+    pol="II",
+    hi_loader=None,
+    co_loader=None,
+    haslam_path=None,
+):
     """Sigma vs R_gal for OH-H2, and (when loaders given) CO-H2 and HI.
 
     A tracer is skipped entirely when its loader is ``None`` (HI4PI / FCRAO
@@ -279,27 +330,48 @@ def surface_density_summary(cfg, name_to_galactic, rbins=None, line="OH1667",
     frames = []
     # OH -> H2 is always computed.
     oh = binned_profile(
-        [channel_table(cfg, n, name_to_galactic, line, pol,
-                       haslam_path=haslam_path) for n in cfg.positions],
-        "dNH2_cm2", rbins)
+        [
+            channel_table(
+                cfg, n, name_to_galactic, line, pol, haslam_path=haslam_path
+            )
+            for n in cfg.positions
+        ],
+        "dNH2_cm2",
+        rbins,
+    )
     frames.append((oh, SIG_PER_NH2))
     # Optional comparison tracers.
     if hi_loader is not None:
         hi = binned_profile(
-            [channel_table_external(cfg, n, hi_loader, name_to_galactic, "HI")
-             for n in cfg.positions], "dNHI_cm2", rbins)
+            [
+                channel_table_external(
+                    cfg, n, hi_loader, name_to_galactic, "HI"
+                )
+                for n in cfg.positions
+            ],
+            "dNHI_cm2",
+            rbins,
+        )
         frames.append((hi, SIG_PER_NHI))
     # CO is converted to N(H2) via X_CO, so it shares the H2 mass factor.
     if co_loader is not None:
         co = binned_profile(
-            [channel_table_external(cfg, n, co_loader, name_to_galactic, "CO")
-             for n in cfg.positions], "dNH2_cm2", rbins)
+            [
+                channel_table_external(
+                    cfg, n, co_loader, name_to_galactic, "CO"
+                )
+                for n in cfg.positions
+            ],
+            "dNH2_cm2",
+            rbins,
+        )
         frames.append((co, SIG_PER_NH2))
     # Column -> mass surface density, line-of-sight and face-on.
     for df, conv in frames:
         df["Sigma_los_Msun_pc2"] = df["N_cm2"] * conv
-        df["Sigma_faceon_Msun_pc2"] = (
-            df["Sigma_los_Msun_pc2"] * np.abs(np.sin(np.radians(df["b"]))))
+        df["Sigma_faceon_Msun_pc2"] = df["Sigma_los_Msun_pc2"] * np.abs(
+            np.sin(np.radians(df["b"]))
+        )
     # Label rows by tracer before stacking.
     oh["tracer"] = "OH-H2"
     # Only tag the comparison tables that were actually built above.

@@ -2,7 +2,7 @@
 
 Hydrogen-like Rydberg formula with the reduced-mass correction::
 
-    nu(n, dn) = R_X * (1/n**2 - 1/(n + dn)**2),    R_X = R_inf / (1 + m_e / M_X)
+    nu(n, dn) = R_X * (1/n**2 - 1/(n + dn)**2),   R_X = R_inf / (1 + m_e / M_X)
 
 ``R_inf`` is the Rydberg frequency (R_inf * c) and ``M_X`` the mass of the ion
 core the Rydberg electron orbits: the atomic mass minus one electron (for H
@@ -19,9 +19,11 @@ any n.
 Usage::
 
     from ohreduce import rrl
-    restfreqs = {**OH_RESTFREQS, **rrl.rrl_restfreqs([156, 157, 158, 161, 164])}
+    restfreqs = {**OH_RESTFREQS,
+                 **rrl.rrl_restfreqs([156, 157, 158, 161, 164])}
     rrl.velocity_offset_kms("H", ref="C")     # +149.5
 """
+
 import numpy as np
 
 # Rydberg frequency R_inf * c [Hz] and electron mass [amu] (CODATA 2018).
@@ -32,29 +34,36 @@ C_KMS = 299792.458
 # Atomic masses [amu] of the atoms whose RRLs are tabulated here (AME 2016).
 ATOMIC_MASS_AMU = {"H": 1.00782503207, "He": 4.00260325413, "C": 12.0}
 
-# Reduced-mass Rydberg frequency [Hz] per element: ion core = atom - 1 electron.
-RYDBERG_HZ = {el: R_INF_HZ / (1.0 + M_E_AMU / (m - M_E_AMU))
-              for el, m in ATOMIC_MASS_AMU.items()}
+# Reduced-mass Rydberg frequency [Hz] per element: ion core = atom - 1
+# electron.
+RYDBERG_HZ = {
+    el: R_INF_HZ / (1.0 + M_E_AMU / (m - M_E_AMU))
+    for el, m in ATOMIC_MASS_AMU.items()
+}
 
 # Greek letter of the transition, by dn.
 GREEK = {1: "a", 2: "b", 3: "g", 4: "d"}
 
 
 def rrl_freq(n, element="C", dn=1):
-    """Rest frequency [Hz] of the (n + dn) -> n recombination line of ``element``.
+    """Rest frequency [Hz] of the (n + dn) -> n recombination line of
+    ``element``.
 
     ``element`` is one of "H", "He", "C"; ``dn`` = 1 (alpha), 2 (beta), ...
     ``n`` may be an int or an array.  Raises ValueError for another element.
     """
     if element not in RYDBERG_HZ:
-        raise ValueError(f"unknown RRL element {element!r}; known: {sorted(RYDBERG_HZ)}")
+        raise ValueError(
+            f"unknown RRL element {element!r}; known: {sorted(RYDBERG_HZ)}"
+        )
     n = np.asarray(n, float)
     f = RYDBERG_HZ[element] * (1.0 / n**2 - 1.0 / (n + dn) ** 2)
     return float(f) if f.ndim == 0 else f
 
 
 def line_key(n, element="C", dn=1):
-    """Line name used in ``ProjectConfig.restfreqs``, e.g. ``line_key(156) == "C156a"``."""
+    """Line name used in ``ProjectConfig.restfreqs``, e.g.
+    ``line_key(156) == "C156a"``."""
     return f"{element}{int(n)}{GREEK[dn]}"
 
 
@@ -65,11 +74,14 @@ def rrl_restfreqs(ns, elements=("H", "He", "C"), dn=1):
     rest frequencies from here, not from the SDFITS RESTFREQ column, which the
     GBT rounds to 1 kHz (up to 0.3 km/s of velocity error at 1.5 GHz).
     """
-    return {line_key(n, el, dn): rrl_freq(n, el, dn) for n in ns for el in elements}
+    return {
+        line_key(n, el, dn): rrl_freq(n, el, dn) for n in ns for el in elements
+    }
 
 
 def velocity_offset_kms(element, ref="C"):
-    """Radio velocity [km/s] at which ``element``'s line appears on ``ref``'s axis.
+    """Radio velocity [km/s] at which ``element``'s line appears on ``ref``'s
+    axis.
 
     For gas at radio velocity v, the ``element`` line of the same n and dn
     appears at ``v * f_el/f_ref + offset`` on the ``ref`` velocity axis, with

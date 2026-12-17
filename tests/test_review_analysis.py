@@ -16,6 +16,7 @@ and document each confirmed review finding with a
 the suite stays green while the bug is open and turns red (XPASS) as soon
 as it is fixed -- at which point the marker should be removed.
 """
+
 import types
 
 import numpy as np
@@ -24,8 +25,8 @@ import pytest
 
 from ohreduce.analysis import kinematics as K
 
-R0 = 8.178     # kpc, kinematics default
-V0 = 220.0     # km/s, kinematics default
+R0 = 8.178  # kpc, kinematics default
+V0 = 220.0  # km/s, kinematics default
 
 
 def _cfg(tmp_path=None, protect_kms=(-130.0, 25.0), positions=("A",)):
@@ -35,13 +36,18 @@ def _cfg(tmp_path=None, protect_kms=(-130.0, 25.0), positions=("A",)):
     ``positions`` and ``reduced_dir``; nothing else is needed.
     """
     return types.SimpleNamespace(
-        protect_kms=protect_kms, r0_kpc=R0, v0_kms=V0,
-        positions=list(positions), reduced_dir=tmp_path)
+        protect_kms=protect_kms,
+        r0_kpc=R0,
+        v0_kms=V0,
+        positions=list(positions),
+        reduced_dir=tmp_path,
+    )
 
 
 # ===================================================================
 # kinematics
 # ===================================================================
+
 
 def test_rgal_of_v_hand_computed_l90():
     """At l = 90, b = 0 the flat curve gives R = R0 V0 / (V0 + v)."""
@@ -69,10 +75,12 @@ def test_dist_of_rgal_anticentre_and_l90():
     """Hand-checkable geometry: l = 180 -> d = R - R0; l = 90 -> Pythagoras."""
     # Anticentre: Sun, GC and cloud are collinear.
     assert K.dist_of_rgal(np.array([12.0]), 180.0, 0.0)[0] == pytest.approx(
-        12.0 - R0, rel=1e-12)
+        12.0 - R0, rel=1e-12
+    )
     # l = 90: right angle at the Sun, d^2 = R^2 - R0^2.
     assert K.dist_of_rgal(np.array([10.0]), 90.0, 0.0)[0] == pytest.approx(
-        np.sqrt(100.0 - R0 ** 2), rel=1e-12)
+        np.sqrt(100.0 - R0**2), rel=1e-12
+    )
 
 
 def test_dist_of_rgal_divides_by_cos_b():
@@ -85,12 +93,12 @@ def test_dist_of_rgal_divides_by_cos_b():
 def test_v_rgal_d_chain_consistent_with_cosine_rule():
     """v -> R -> d reproduces R through R^2 = R0^2 + d^2 - 2 R0 d cos l."""
     # Setup: an outer-Galaxy cloud toward (130, 0).
-    l = 130.0
-    R = K.rgal_of_v(np.array([-60.0]), l, 0.0)[0]
+    glon = 130.0
+    R = K.rgal_of_v(np.array([-60.0]), glon, 0.0)[0]
     # Action: its distance.
-    d = K.dist_of_rgal(np.array([R]), l, 0.0)[0]
+    d = K.dist_of_rgal(np.array([R]), glon, 0.0)[0]
     # Assert: the cosine rule closes.
-    R_back = np.sqrt(R0 ** 2 + d ** 2 - 2 * R0 * d * np.cos(np.radians(l)))
+    R_back = np.sqrt(R0**2 + d**2 - 2 * R0 * d * np.cos(np.radians(glon)))
     assert R_back == pytest.approx(R, rel=1e-12)
 
 
@@ -130,24 +138,29 @@ def test_kappa_solid_body_is_two_omega():
 # columns: OH column density, unit conversions, continuum
 # ===================================================================
 
+
 def test_column_coefficients_and_sigma_conversions():
     """C(1665) = C(1667) * 9/5; Sigma factors match 2 m_H, m_H in Msun/pc^2."""
     from ohreduce.analysis import columns as C
+
     # Integrated-intensity coefficient (not the tau_0 * FWHM form 2.39e14):
     # first principles from A_1667 = 7.778e-11 s^-1, 16 sublevels, g_u = 5.
     k, h, c = 1.380649e-16, 6.62607e-27, 2.99792458e10
     nu = 1667.35903e6
-    c1667 = 8 * np.pi * k * nu ** 2 / (h * c ** 3 * 7.778e-11) * 1e5 * 16 / 5
+    c1667 = 8 * np.pi * k * nu**2 / (h * c**3 * 7.778e-11) * 1e5 * 16 / 5
     assert C.C_LINE["OH1667"] == pytest.approx(c1667, rel=0.02)
     # LTE line-strength ratio between the main lines.
     assert C.C_LINE["OH1665"] / C.C_LINE["OH1667"] == pytest.approx(
-        9.0 / 5.0, rel=2e-3)
+        9.0 / 5.0, rel=2e-3
+    )
     # m_H = 1.6735e-24 g; 1 Msun/pc^2 = 1.98892e33 g / (3.0857e18 cm)^2.
-    msun_pc2_g_cm2 = 1.98892e33 / 3.0857e18 ** 2
-    assert C.SIG_PER_NH2 == pytest.approx(2 * 1.6735e-24 / msun_pc2_g_cm2,
-                                          rel=1e-3)
-    assert C.SIG_PER_NHI == pytest.approx(1.6735e-24 / msun_pc2_g_cm2,
-                                          rel=1e-3)
+    msun_pc2_g_cm2 = 1.98892e33 / 3.0857e18**2
+    assert C.SIG_PER_NH2 == pytest.approx(
+        2 * 1.6735e-24 / msun_pc2_g_cm2, rel=1e-3
+    )
+    assert C.SIG_PER_NHI == pytest.approx(
+        1.6735e-24 / msun_pc2_g_cm2, rel=1e-3
+    )
 
 
 def test_channel_table_column_density_hand_calc(monkeypatch, tmp_path):
@@ -163,8 +176,9 @@ def test_channel_table_column_density_hand_calc(monkeypatch, tmp_path):
     monkeypatch.setattr(C, "tc_1666", lambda *a, **k: 3.0)
 
     # Action.
-    t = C.channel_table(_cfg(tmp_path), "A", lambda n: (108.0, 1.0),
-                        haslam_path="unused")
+    t = C.channel_table(
+        _cfg(tmp_path), "A", lambda n: (108.0, 1.0), haslam_path="unused"
+    )
 
     # Assert: N(OH) = 2.24e14 * 2.5 * (0.1 K / 0.88) * 10 km/s.
     n_oh = 2.24e14 * 2.5 * (0.1 / 0.88) * 10.0
@@ -200,9 +214,14 @@ def test_binned_profile_sums_by_radius():
     from ohreduce.analysis.columns import binned_profile
 
     # Setup: two channels in [8, 10), one in [10, 12), one NaN, one at 30.
-    t = pd.DataFrame(dict(name="A", b=2.0,
-                          R_kpc=[8.5, 9.5, 10.5, np.nan, 30.0],
-                          dN=[1.0, 2.0, 4.0, 100.0, 100.0]))
+    t = pd.DataFrame(
+        dict(
+            name="A",
+            b=2.0,
+            R_kpc=[8.5, 9.5, 10.5, np.nan, 30.0],
+            dN=[1.0, 2.0, 4.0, 100.0, 100.0],
+        )
+    )
     # Action.
     out = binned_profile([t], "dN", np.array([8.0, 10.0, 12.0]))
     # Assert: two rows with the expected mid-radii and sums.
@@ -213,6 +232,7 @@ def test_binned_profile_sums_by_radius():
 # ===================================================================
 # ratios: LTE expectations on synthetic spectra
 # ===================================================================
+
 
 def _lte_reader(amps):
     """read_post stub: Gaussian at -60 km/s, peak amps[line] K, 1 km/s grid.
@@ -225,6 +245,7 @@ def _lte_reader(amps):
 
     def read_post(cfg, name, line, *a, **k):
         return v, amps[line] * shape + jitter
+
     return read_post
 
 
@@ -234,8 +255,11 @@ def test_peak_ratios_lte_values(monkeypatch, tmp_path):
     from ohreduce.analysis.ratios import peak_ratios
 
     # Setup: 1667 : 1665 : 1720 = 9 : 5 : 1 (in units of 0.1 K).
-    monkeypatch.setattr(products, "read_post", _lte_reader(
-        {"OH1667": 0.9, "OH1665": 0.5, "OH1720": 0.1}))
+    monkeypatch.setattr(
+        products,
+        "read_post",
+        _lte_reader({"OH1667": 0.9, "OH1665": 0.5, "OH1720": 0.1}),
+    )
     # Action.
     df = peak_ratios(_cfg(tmp_path))
     # Assert: peak found at -60 km/s and both ratios at their LTE values.
@@ -251,8 +275,9 @@ def test_ratio_vs_rgal_recovers_lte_9_over_5(monkeypatch, tmp_path):
     from ohreduce.analysis import ratios
 
     # Setup: same 9:5 main-line spectra toward (108, +1).
-    monkeypatch.setattr(products, "read_post", _lte_reader(
-        {"OH1667": 0.9, "OH1665": 0.5}))
+    monkeypatch.setattr(
+        products, "read_post", _lte_reader({"OH1667": 0.9, "OH1665": 0.5})
+    )
     # Action.
     df = ratios.ratio_vs_rgal(_cfg(tmp_path), lambda n: (108.0, 1.0))
     # Assert: at least one detected bin, every ratio is 9/5.
@@ -260,11 +285,15 @@ def test_ratio_vs_rgal_recovers_lte_9_over_5(monkeypatch, tmp_path):
     assert np.allclose(df["ratio"], ratios.LTE_RATIO, rtol=1e-3)
 
 
-@pytest.mark.xfail(strict=True, reason="review finding D-R7: ratios._smooth "
-                   "zero-fills NaNs, biasing smoothed values near flags")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding D-R7: ratios._smooth "
+    "zero-fills NaNs, biasing smoothed values near flags",
+)
 def test_ratios_smooth_is_nan_aware():
     """A flat 1 K spectrum with one NaN should still smooth to 1 K."""
     from ohreduce.analysis.ratios import _smooth
+
     y = np.ones(30)
     y[15] = np.nan
     s = _smooth(y, 5)
@@ -275,6 +304,7 @@ def test_ratios_smooth_is_nan_aware():
 # ===================================================================
 # fourier: delay axis units
 # ===================================================================
+
 
 def test_delay_axis_units_and_amplitude():
     """A 1.25 MHz-period ripple appears at tau = 0.8 us with its amplitude.
@@ -303,6 +333,7 @@ def test_delay_axis_units_and_amplitude():
 def test_find_ripples_separates_two_runs():
     """Two separate above-threshold runs give two peaks at their maxima."""
     from ohreduce.fourier import find_ripples
+
     # Setup: flat floor with tiny jitter and two bumps.
     tau = np.linspace(0.05, 3.0, 300)
     amp = 1e-4 * (1 + 0.01 * np.sin(np.arange(300)))
@@ -316,6 +347,7 @@ def test_find_ripples_separates_two_runs():
 def test_harmonic_filter_refuses_slow_delays():
     """Delays below MIN_NOTCH_DELAY_US are skipped: data returned as a copy."""
     from ohreduce.fourier import harmonic_filter
+
     f = np.linspace(1.662e9, 1.672e9, 500)
     y = np.cos(np.arange(500.0))
     yf, model, used = harmonic_filter(f, y, np.ones(500, bool), [0.2])
@@ -326,6 +358,7 @@ def test_harmonic_filter_refuses_slow_delays():
 # ===================================================================
 # scale height: z = d sin(b) geometry
 # ===================================================================
+
 
 def test_scaleheight_recovers_known_h(monkeypatch, tmp_path):
     """W(b) built as W0 exp(-d sin(b) / h) gives back h = 250 pc."""
@@ -348,13 +381,21 @@ def test_scaleheight_recovers_known_h(monkeypatch, tmp_path):
         return v, np.where((v >= -100) & (v <= -60), amp(name), 0.0) + jitter
 
     def hi_loader(name):
-        return pd.DataFrame({"v_lsr_kms": v, "Tb_K": 100 * amp(name)
-                             * ((v >= -100) & (v <= -60))})
+        return pd.DataFrame(
+            {
+                "v_lsr_kms": v,
+                "Tb_K": 100 * amp(name) * ((v >= -100) & (v <= -60)),
+            }
+        )
 
     monkeypatch.setattr(products, "read_post", read_post)
     # Action.
-    res = S.run(cfg, hi_loader, lambda n: (108.0, float(n.split("+")[1])),
-                windows={"w": (-100.0, -60.0)})["w"]
+    res = S.run(
+        cfg,
+        hi_loader,
+        lambda n: (108.0, float(n.split("+")[1])),
+        windows={"w": (-100.0, -60.0)},
+    )["w"]
     # Assert: z uses d sin(b), the run is monotonic and both fits find h.
     assert np.allclose(res["z"], d * 1e3 * np.sin(np.radians([1, 2, 4, 5])))
     assert res["monotonic"]
@@ -362,27 +403,34 @@ def test_scaleheight_recovers_known_h(monkeypatch, tmp_path):
     assert res["h_hi"] == pytest.approx(h_true, rel=1e-6)
 
 
-@pytest.mark.xfail(strict=True, reason="review finding D-R4: a single position "
-                   "passes the vacuous monotonic test and curve_fit raises")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding D-R4: a single position "
+    "passes the vacuous monotonic test and curve_fit raises",
+)
 def test_scaleheight_single_position_does_not_crash(monkeypatch, tmp_path):
     """run() with one position should report, not raise."""
     from ohreduce import products
     from ohreduce.analysis import scaleheight as S
+
     v = np.arange(-200.0, 151.0, 1.0)
     y = np.where((v > -100) & (v < -60), 0.01, 0.0) + 1e-5
     monkeypatch.setattr(products, "read_post", lambda *a, **k: (v, y))
     hi = pd.DataFrame({"v_lsr_kms": v, "Tb_K": np.ones_like(v)})
-    S.run(_cfg(tmp_path), lambda n: hi, lambda n: (108.0, 2.0),
-          positions=["A"])
+    S.run(
+        _cfg(tmp_path), lambda n: hi, lambda n: (108.0, 2.0), positions=["A"]
+    )
 
 
 # ===================================================================
 # terminal / decompose / diagnostics helpers
 # ===================================================================
 
+
 def test_boxsmooth_ignores_nans():
     """boxsmooth averages only finite channels; all-NaN windows stay NaN."""
     from ohreduce.analysis.terminal import boxsmooth
+
     # Setup: flat 2 K with one NaN, and a fully blank stretch.
     y = np.full(20, 2.0)
     y[5] = np.nan
@@ -397,8 +445,10 @@ def test_boxsmooth_ignores_nans():
 def test_default_off_kms_custom_pad():
     """default_off_kms pads protect_kms by an arbitrary (lo, hi) guard."""
     from ohreduce.analysis import default_off_kms
-    assert default_off_kms(_cfg(protect_kms=(-10.0, 40.0)),
-                           pad=(5.0, 7.0)) == (-15.0, 47.0)
+
+    assert default_off_kms(
+        _cfg(protect_kms=(-10.0, 40.0)), pad=(5.0, 7.0)
+    ) == (-15.0, 47.0)
 
 
 # Was an xfail for review finding D-R1 (np.std noise went NaN); fixed
@@ -407,9 +457,10 @@ def test_load_oh_noise_nan_in_offline_channel(monkeypatch):
     """A single flagged channel far from the window must not void the noise."""
     from ohreduce import products
     from ohreduce.analysis.decompose import load_oh
+
     v = np.arange(-200.0, 151.0, 1.0)
     t = 0.001 * np.cos(v)
-    t[5] = np.nan                       # v = -195 km/s, off-line
+    t[5] = np.nan  # v = -195 km/s, off-line
     monkeypatch.setattr(products, "read_post", lambda *a, **k: (v, t))
     _, _, noise = load_oh(_cfg(), "A")
     assert np.isfinite(noise)
@@ -418,6 +469,7 @@ def test_load_oh_noise_nan_in_offline_channel(monkeypatch):
 def test_w_win_holds_98_percent_of_default_injection():
     """Documents finding D-R9: perfect recovery reads 0.981 with W_WIN."""
     from ohreduce import diagnostics as D
+
     # Setup: the default injected Gaussian, sampled at 0.1 km/s.
     v = np.arange(-300.0, 200.0, 0.1)
     sig = D.INJ_FWHM / 2.3548
@@ -430,17 +482,28 @@ def test_w_win_holds_98_percent_of_default_injection():
 def test_diagnostics_exports_orders():
     """The AGBT19A_484 caller needs ohreduce.diagnostics.ORDERS."""
     from ohreduce import diagnostics
+
     assert list(diagnostics.ORDERS) == list(range(1, 9))
 
 
-@pytest.mark.xfail(strict=True, reason="review finding D-R8: "
-                   "plot_baseline_study has colours only for default lambdas")
+@pytest.mark.xfail(
+    strict=True,
+    reason="review finding D-R8: "
+    "plot_baseline_study has colours only for default lambdas",
+)
 def test_plot_baseline_study_accepts_custom_lambda():
     """A lambda outside the four defaults should still plot."""
     pytest.importorskip("matplotlib")
     from ohreduce.diagnostics import plot_baseline_study
-    df = pd.DataFrame(dict(lam=[0.5, 0.5], order=[1, 2],
-                           recovery=[1.0, 1.0], rms_off_mK=[1.0, 1.0]))
+
+    df = pd.DataFrame(
+        dict(
+            lam=[0.5, 0.5],
+            order=[1, 2],
+            recovery=[1.0, 1.0],
+            rms_off_mK=[1.0, 1.0],
+        )
+    )
     plot_baseline_study(df)
 
 
@@ -448,9 +511,9 @@ def test_dist_of_rgal_zero_velocity_is_local_gas():
     """v = 0 at 90 < l < 270 is R = R0, d = 0: zero, not NaN or negative."""
     # Dense grid: at about a third of these longitudes the far root rounds
     # to ~ -1e-12 kpc, which must not become NaN.
-    l = np.linspace(90.5, 269.5, 2001)
-    R = np.array([K.rgal_of_v(np.array([0.0]), li, 3.0)[0] for li in l])
-    d = K.dist_of_rgal(R, l, 3.0)
+    glon = np.linspace(90.5, 269.5, 2001)
+    R = np.array([K.rgal_of_v(np.array([0.0]), li, 3.0)[0] for li in glon])
+    d = K.dist_of_rgal(R, glon, 3.0)
     assert np.all(np.isfinite(d)) and np.allclose(d, 0.0, atol=1e-9)
 
 
@@ -462,7 +525,9 @@ def test_rgal_of_v_fourth_quadrant_round_trip():
     assert K.dist_of_rgal(np.array([R]), 300.0, 1.0)[0] > 0
 
 
-def test_channel_table_rejects_old_multiplier_convention(monkeypatch, tmp_path):
+def test_channel_table_rejects_old_multiplier_convention(
+    monkeypatch, tmp_path
+):
     """eta_mb is an efficiency (Ta is divided by it); the pre-2026-12-17
     multiplier 1.05 must fail loudly, not give columns 17% too low."""
     from ohreduce import products
@@ -473,5 +538,10 @@ def test_channel_table_rejects_old_multiplier_convention(monkeypatch, tmp_path):
     monkeypatch.setattr(C, "tc_1666", lambda *a, **k: 3.0)
     assert C.ETA_MB == 0.88
     with pytest.raises(ValueError, match="efficiency"):
-        C.channel_table(_cfg(tmp_path), "A", lambda n: (108.0, 1.0),
-                        eta_mb=1.05, haslam_path="unused")
+        C.channel_table(
+            _cfg(tmp_path),
+            "A",
+            lambda n: (108.0, 1.0),
+            eta_mb=1.05,
+            haslam_path="unused",
+        )

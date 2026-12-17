@@ -12,30 +12,40 @@ Two kinds of test, all on small synthetic numpy data (no local data tree):
     is fixed -- then drop the marker.  Finding IDs refer to the review notes
     (B = bug, R = risk, N = nit).
 """
+
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
 
-from ohreduce.staged_flagging import (_anscombe_kurt_z, _cluster_fill,
-                                      _dagostino_skew_z, _dump_column_z,
-                                      _highpass, _is_fold_image,
-                                      _partner_confirms, _stage2_residual,
-                                      carrier_waterfall_flags, epoch_groups,
-                                      global_carrier_catalogue,
-                                      masked_weighted_average,
-                                      partner_line_index,
-                                      recurring_topocentric_carriers,
-                                      scan_delay_ratio, session_carrier_mask,
-                                      topocentric_stack,
-                                      waterfall_channel_mask)
+from ohreduce.staged_flagging import (
+    _anscombe_kurt_z,
+    _cluster_fill,
+    _dagostino_skew_z,
+    _dump_column_z,
+    _highpass,
+    _is_fold_image,
+    _partner_confirms,
+    _stage2_residual,
+    carrier_waterfall_flags,
+    epoch_groups,
+    global_carrier_catalogue,
+    masked_weighted_average,
+    partner_line_index,
+    recurring_topocentric_carriers,
+    scan_delay_ratio,
+    session_carrier_mask,
+    topocentric_stack,
+    waterfall_channel_mask,
+)
 
 # OH main-line rest frequencies [Hz].
 R65, R67 = 1665.402e6, 1667.359e6
 
 
 def _noise_wf(ndump=120, nchan=1024, sigma=0.05, seed=0):
-    """Seeded [ndump, nchan] waterfall: smooth ~10 K bandpass plus white noise."""
+    """Seeded [ndump, nchan] waterfall: smooth ~10 K bandpass plus white
+    noise."""
     rng = np.random.default_rng(seed)
     bandpass = 10.0 + np.cos(np.linspace(0, 3, nchan))
     return bandpass[None, :] + rng.normal(0, sigma, (ndump, nchan))
@@ -44,6 +54,7 @@ def _noise_wf(ndump=120, nchan=1024, sigma=0.05, seed=0):
 # --------------------------------------------------------------------------
 # Stage 2 helpers
 # --------------------------------------------------------------------------
+
 
 def test_stage2_residual_is_unit_sigma_and_removes_steady_structure():
     """_stage2_residual normalises noise to ~1 and cancels time-steady offsets.
@@ -92,6 +103,7 @@ def test_stage2_ignores_nan_dumps_from_stage1():
 # Moment transforms -- must agree with scipy's reference implementations
 # --------------------------------------------------------------------------
 
+
 def test_dagostino_skew_z_matches_scipy_skewtest():
     """_dagostino_skew_z reproduces scipy.stats.skewtest's statistic."""
     # Skewed (exponential) and symmetric samples of several sizes.
@@ -100,29 +112,41 @@ def test_dagostino_skew_z_matches_scipy_skewtest():
     for n in (25, 120, 600):
         # One skewed and one symmetric sample at each n.
         for x in (rng.exponential(size=n), rng.normal(size=n)):
-            g1 = stats.skew(x)                       # biased m3 / m2**1.5
-            assert np.isclose(_dagostino_skew_z(g1, n), stats.skewtest(x).statistic,
-                              rtol=1e-6, atol=1e-9)
+            g1 = stats.skew(x)  # biased m3 / m2**1.5
+            assert np.isclose(
+                _dagostino_skew_z(g1, n),
+                stats.skewtest(x).statistic,
+                rtol=1e-6,
+                atol=1e-9,
+            )
 
 
 def test_anscombe_kurt_z_matches_scipy_kurtosistest():
-    """_anscombe_kurt_z (Pearson b2 input) reproduces scipy.stats.kurtosistest."""
+    """_anscombe_kurt_z (Pearson b2 input) reproduces
+    scipy.stats.kurtosistest."""
     rng = np.random.default_rng(6)
     # Small, medium and large n, as in the skew test above.
     for n in (25, 120, 600):
-        # One heavy-tailed (Student t, 3 dof) and one Gaussian sample at each n.
+        # One heavy-tailed (Student t, 3 dof) and one Gaussian sample at each
+        # n.
         for x in (rng.standard_t(3, size=n), rng.normal(size=n)):
-            b2 = stats.kurtosis(x, fisher=False)    # Pearson, ~3 for a Gaussian
-            assert np.isclose(_anscombe_kurt_z(b2, n), stats.kurtosistest(x).statistic,
-                              rtol=1e-6, atol=1e-9)
+            b2 = stats.kurtosis(x, fisher=False)  # Pearson, ~3 for a Gaussian
+            assert np.isclose(
+                _anscombe_kurt_z(b2, n),
+                stats.kurtosistest(x).statistic,
+                rtol=1e-6,
+                atol=1e-9,
+            )
 
 
 # --------------------------------------------------------------------------
 # Stage 6 helpers and verdicts
 # --------------------------------------------------------------------------
 
+
 def test_dump_column_z_is_per_dump_significance_and_skips_dead_dumps():
-    """_dump_column_z returns z ~ amplitude/sigma per dump; a mostly-NaN dump is NaN.
+    """_dump_column_z returns z ~ amplitude/sigma per dump; a mostly-NaN dump
+    is NaN.
 
     The high pass is spectral, so a steady 2-sigma offset at the column is
     still measured as ~2 in every dump (a temporal high pass would erase it).
@@ -196,6 +220,7 @@ def test_stage6_minority_burst_stays_bursty():
 # Stage 3
 # --------------------------------------------------------------------------
 
+
 def test_masked_weighted_average_all_masked_channel_is_nan_with_zero_weight():
     """A channel masked in every scan comes out NaN with summed weight 0."""
     a = np.ones((3, 4))
@@ -209,12 +234,15 @@ def test_masked_weighted_average_all_masked_channel_is_nan_with_zero_weight():
 def test_masked_weighted_average_ignores_nan_cells_even_unmasked():
     """A NaN cell is dropped (weight 0) even if its mask says good."""
     a = np.array([[1.0, 2.0], [np.nan, 4.0]])
-    avg, den = masked_weighted_average([a], [np.zeros((2, 2), bool)], [np.ones(2)])
+    avg, den = masked_weighted_average(
+        [a], [np.zeros((2, 2), bool)], [np.ones(2)]
+    )
     assert avg[0] == 1.0 and den[0] == 1.0 and avg[1] == 3.0
 
 
 def test_review_weighted_average_nan_weight():
-    """One dump with a NaN weight (e.g. TSYS NaN) should not blank the average."""
+    """One dump with a NaN weight (e.g. TSYS NaN) should not blank the
+    average."""
     # Four constant dumps; the first has an undefined weight.
     a = np.ones((4, 5))
     w = np.array([np.nan, 1.0, 1.0, 1.0])
@@ -225,6 +253,7 @@ def test_review_weighted_average_nan_weight():
 # --------------------------------------------------------------------------
 # Partner line
 # --------------------------------------------------------------------------
+
 
 def test_partner_index_is_symmetric_and_single_line_gives_minus_one():
     """partner(partner(c)) ~ c for in-window channels; one line -> all -1.
@@ -276,6 +305,7 @@ def test_partner_confirms_requires_same_sign():
 # Stage 4 helpers and edge cases
 # --------------------------------------------------------------------------
 
+
 def test_highpass_all_nan_and_constant():
     """All-NaN input stays all-NaN; a constant spectrum high-passes to 0."""
     assert np.isnan(_highpass(np.full(50, np.nan), 11)).all()
@@ -292,16 +322,24 @@ def test_cluster_fill_edges():
 
 
 def test_is_fold_image_needs_both_ghost_and_parent():
-    """_is_fold_image is True only with BOTH a negative ghost beside the feature
-    and a stronger (or masked) parent one throw away."""
+    """_is_fold_image is True only with BOTH a negative ghost beside the
+    feature and a stronger (or masked) parent one throw away."""
     # 1 kHz channels; feature at 500, throw 200 channels.
     n, df = 1000, 1e3
     f = np.arange(n) * df
     throw = 200 * df
     z = np.zeros(n)
-    z[500] = 10.0                                    # the positive feature
-    args = dict(f=f, f0=f[500], k=1, throw_hz=throw, df=df, reach=20,
-                ratio=1.0, neg_nsigma=6.0)
+    z[500] = 10.0  # the positive feature
+    args = dict(
+        f=f,
+        f0=f[500],
+        k=1,
+        throw_hz=throw,
+        df=df,
+        reach=20,
+        ratio=1.0,
+        neg_nsigma=6.0,
+    )
     # Neither condition: a real carrier.
     assert not _is_fold_image(z=z, **args)
     # Parent only (stronger feature one throw down), no negative ghost.
@@ -329,8 +367,16 @@ def test_session_carrier_mask_single_pol_and_empty_candidates():
     y = rng.normal(0, 0.01, f.size)
     masks, cand = session_carrier_mask(f, {0: y.copy()}, protect)
     assert not masks[0].any() and cand.empty
-    assert list(cand.columns) == ["freq_hz", "plnum", "nchan", "z", "asym",
-                                  "in_protect", "partner_z", "flagged"]
+    assert list(cand.columns) == [
+        "freq_hz",
+        "plnum",
+        "nchan",
+        "z",
+        "asym",
+        "in_protect",
+        "partner_z",
+        "flagged",
+    ]
     # A 10-sigma in-window spike in the only pol: kept (no pol to compare).
     y[1500] += 0.1
     masks, cand = session_carrier_mask(f, {0: y}, protect)
@@ -342,9 +388,10 @@ def test_session_carrier_mask_respects_band_edges():
     rng = np.random.default_rng(10)
     f = 1.66e9 + np.arange(3000) * 1030.0
     y = rng.normal(0, 0.01, f.size)
-    y[50] += 1.0                                     # 6% of 3000 = 180
-    masks, cand = session_carrier_mask(f, {0: y, 1: y.copy()},
-                                       np.zeros(f.size, bool))
+    y[50] += 1.0  # 6% of 3000 = 180
+    masks, cand = session_carrier_mask(
+        f, {0: y, 1: y.copy()}, np.zeros(f.size, bool)
+    )
     assert not masks[0][:180].any() and cand.empty
 
 
@@ -361,8 +408,9 @@ def test_review_stage4_ghost_test_needs_single_channel_kernel():
     for p in (0, 1):
         s[p][480:520] += comb
         s[p][1480:1520] -= 0.5 * comb
-    masks, _ = session_carrier_mask(f, s, protect, throw_hz=1000 * 1030.0,
-                                    kernels=(2,))
+    masks, _ = session_carrier_mask(
+        f, s, protect, throw_hz=1000 * 1030.0, kernels=(2,)
+    )
     # The clean sky two throws up must stay unmasked.
     assert not masks[0][2470:2530].any()
 
@@ -371,9 +419,10 @@ def test_review_stage4_ghost_test_needs_single_channel_kernel():
 # Scan quality
 # --------------------------------------------------------------------------
 
+
 def test_scan_delay_ratio_nan_without_usable_wings():
     """No line in band (or too few wing channels): NaN, which never flags."""
-    f = 1.60e9 + np.arange(4000) * 1030.0           # far from both OH lines
+    f = 1.60e9 + np.arange(4000) * 1030.0  # far from both OH lines
     y = np.random.default_rng(11).normal(0, 0.03, f.size)
     assert np.isnan(scan_delay_ratio(f, y, (R65, R67)))
 
@@ -382,18 +431,21 @@ def test_scan_delay_ratio_nan_without_usable_wings():
 # Across sessions
 # --------------------------------------------------------------------------
 
+
 def test_recurring_carriers_need_min_sessions():
     """Two sessions with a perfect topocentric-fixed feature are not enough
     (min_sessions=3)."""
     ratios = 1 - np.array([40.0, 20.0]) / 299792.458
-    c = pd.DataFrame(dict(session=["s01", "s02"], freq_hz=[1665.6e6] * 2,
-                          lsr_ratio=ratios))
+    c = pd.DataFrame(
+        dict(session=["s01", "s02"], freq_hz=[1665.6e6] * 2, lsr_ratio=ratios)
+    )
     carriers, table = recurring_topocentric_carriers(c)
     assert carriers == () and not table.carrier.any()
 
 
 def test_review_empty_candidate_tables_with_columns_are_fine():
-    """Empty tables, with or without the expected columns, return ((), empty frame).
+    """Empty tables, with or without the expected columns, return ((), empty
+    frame).
 
     A bare ``pd.DataFrame()`` used to raise (review nit A-N4).
     """
@@ -401,8 +453,9 @@ def test_review_empty_candidate_tables_with_columns_are_fine():
     assert global_carrier_catalogue(pd.DataFrame(), 1030.0)[0] == ()
     c = pd.DataFrame(dict(session=[], freq_hz=[], lsr_ratio=[]))
     assert recurring_topocentric_carriers(c)[0] == ()
-    g = pd.DataFrame(dict(freq_hz=[], flagged=pd.Series([], dtype=bool),
-                          sessions=[]))
+    g = pd.DataFrame(
+        dict(freq_hz=[], flagged=pd.Series([], dtype=bool), sessions=[])
+    )
     assert global_carrier_catalogue(g, 1030.0)[0] == ()
 
 
@@ -410,11 +463,18 @@ def test_global_catalogue_snaps_duplicates_to_one_entry():
     """Both pols / both kernels of one carrier (sub-quarter-channel apart) give
     ONE catalogue entry of +-1 channel."""
     df = 1000.0
-    c = pd.DataFrame(dict(freq_hz=[1667.0e6, 1667.0e6 + 50, 1667.0e6 + 80],
-                          flagged=[True] * 3,
-                          sessions=[frozenset(["s01"]), frozenset(["s01"]),
-                                    frozenset(["s02"])],
-                          stage5=[False] * 3))
+    c = pd.DataFrame(
+        dict(
+            freq_hz=[1667.0e6, 1667.0e6 + 50, 1667.0e6 + 80],
+            flagged=[True] * 3,
+            sessions=[
+                frozenset(["s01"]),
+                frozenset(["s01"]),
+                frozenset(["s02"]),
+            ],
+            stage5=[False] * 3,
+        )
+    )
     cat, table = global_carrier_catalogue(c, df)
     assert cat == ((1667.0e6, 1000.0),)
     assert table.n_sessions.iloc[0] == 2
@@ -424,8 +484,10 @@ def test_global_catalogue_snaps_duplicates_to_one_entry():
 # Stage 5
 # --------------------------------------------------------------------------
 
+
 def test_epoch_groups_boundary_and_empty():
-    """A group spans up to 2*tol from its first member, inclusive; empty -> []."""
+    """A group spans up to 2*tol from its first member, inclusive; empty ->
+    []."""
     g = epoch_groups({"a": 0.0, "b": 2.0, "c": 2.01}, tol_kms=1.0)
     assert g == [["a", "b"], ["c"]]
     assert epoch_groups({}) == []
@@ -438,8 +500,8 @@ def test_review_epoch_groups_nan_shift():
 
 
 def test_topocentric_stack_no_usable_member_is_all_nan():
-    """Members without a usable sigma (constant spectra) leave an all-NaN stack;
-    a reference channel outside every member's band is NaN."""
+    """Members without a usable sigma (constant spectra) leave an all-NaN
+    stack; a reference channel outside every member's band is NaN."""
     ref = 1.66e9 + np.arange(500) * 1000.0
     flat = topocentric_stack(ref, [ref], [np.ones(500)])
     assert np.isnan(flat).all()
@@ -453,13 +515,15 @@ def test_topocentric_stack_no_usable_member_is_all_nan():
 # Fixes of the 2026-10-15 group-A findings (2026-12-08)
 # --------------------------------------------------------------------------
 
+
 def test_review_partner_index_keeps_in_band_partners():
     """Off-band partners are -1 (A-R1), in-band ones are still mapped.
 
     The axis covers the whole 1667 window but only the high-frequency part of
     the 1665 window: channels whose partner is in band keep it, the rest -1.
     """
-    # 1665 window (+-40 km/s) is 1665.18-1665.62 MHz; start the band at 1665.40.
+    # 1665 window (+-40 km/s) is 1665.18-1665.62 MHz; start the band at
+    # 1665.40.
     f = 1665.40e6 + np.arange(2200) * 1030.0
     idx = partner_line_index(f, (R65, R67), (-40.0, 40.0))
     v67 = 299792.458 * (R67 - f) / R67
@@ -506,6 +570,6 @@ def test_review_stage4_box_straddling_window_edge_gets_partner_rule():
     sig = 0.01
     s = {p: rng.normal(0, sig, f.size) for p in (0, 1)}
     for p in (0, 1):
-        s[p][e - 1:e + 1] += 5 * sig
+        s[p][e - 1 : e + 1] += 5 * sig
     masks, cand = session_carrier_mask(f, s, protect, partner_idx=idx)
-    assert masks[0][e - 1:e + 1].all() and masks[1][e - 1:e + 1].all()
+    assert masks[0][e - 1 : e + 1].all() and masks[1][e - 1 : e + 1].all()

@@ -26,3 +26,6 @@ include = ["ohreduce*"]
 
 [tool.pytest.ini_options]
 markers = ["localdata: needs the AGBT19A_484 data tree on this machine"]
+
+[tool.black]
+line-length = 79

@@ -4,8 +4,8 @@ Usage
 -----
     import dataclasses
     from ohreduce import calibrate
-    cfg = dataclasses.replace(cfg, simple_flagging={})        # defaults below
-    calibrate.reduce_session(cfg, raw_dir)                    # stage 1, simple mode
+    cfg = dataclasses.replace(cfg, simple_flagging={})   # defaults below
+    calibrate.reduce_session(cfg, raw_dir)               # stage 1, simple mode
     # stages 2 and 3 exactly as in the full recipe; then, per position/window:
     from ohreduce import simple
     simple.write_source_pickle(cfg, "M31-5", "IF1_OH")       # sessions + total
@@ -37,6 +37,7 @@ copy-on-write, and the cleaned values live only in this process's
 
 Array convention: [integration, channel] (the transpose of the IDL code).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -46,10 +47,22 @@ from .baseline import mad_sigma
 C_KMS = 299792.458
 
 #: SumThreshold defaults (sumthreshold.pro; bgwidth as used in reduceM33.pro).
-ST_DEFAULTS = dict(sigma=6.0, maxmf=64, maxmt=32, rho=1.5, niter=2, grow=0,
-                   chanfrac=0.6, intfrac=0.6, bgwidth=128, minexp=0.5)
+ST_DEFAULTS = dict(
+    sigma=6.0,
+    maxmf=64,
+    maxmt=32,
+    rho=1.5,
+    niter=2,
+    grow=0,
+    chanfrac=0.6,
+    intfrac=0.6,
+    bgwidth=128,
+    minexp=0.5,
+)
 #: Kurtosis defaults (kurtclean.pro; tight=5 and okpad=40 as in reduceM33.pro).
-KURT_DEFAULTS = dict(kwidth=50, klimit=2.25, kmax=15.0, tight=5, okpad=40.0, narrow=None)
+KURT_DEFAULTS = dict(
+    kwidth=50, klimit=2.25, kmax=15.0, tight=5, okpad=40.0, narrow=None
+)
 #: Session-level kurtosis (same test on the session-averaged raw spectrum).
 #: ``narrow=5``: inside a protected range, runs of <= 5 replaced channels
 #: (~1 km/s at 1 kHz) are carriers, not lines, and are replaced anyway.
@@ -70,10 +83,20 @@ KURT_DEFAULTS = dict(kwidth=50, klimit=2.25, kmax=15.0, tight=5, okpad=40.0, nar
 #: its neighbours in the calibrated session average (a NaN there would blank
 #: the channel in every combine, which needs all inputs finite, and cut a
 #: hole in the line when one session has the comb); "nan" masks instead.
-SESSION_KURT_DEFAULTS = dict(KURT_DEFAULTS, narrow=5, wide=12, max_gap=12, join=50,
-                             comb_fill="interp", catalogue=())
-#: simple_flagging defaults: all three cleaners on, Tsys cut 30 K (reduceM33.pro).
-SIMPLE_DEFAULTS = dict(sumthreshold={}, kurtosis={}, session_kurtosis={}, tsys_max=30.0)
+SESSION_KURT_DEFAULTS = dict(
+    KURT_DEFAULTS,
+    narrow=5,
+    wide=12,
+    max_gap=12,
+    join=50,
+    comb_fill="interp",
+    catalogue=(),
+)
+#: simple_flagging defaults: all three cleaners on, Tsys cut 30 K
+#: (reduceM33.pro).
+SIMPLE_DEFAULTS = dict(
+    sumthreshold={}, kurtosis={}, session_kurtosis={}, tsys_max=30.0
+)
 
 
 def merged_params(simple_flagging):
@@ -87,25 +110,30 @@ def merged_params(simple_flagging):
         raise ValueError(f"simple_flagging: unknown keys {sorted(unknown)}")
     p = dict(SIMPLE_DEFAULTS)
     p.update(simple_flagging or {})
-    for key, dflt in (("sumthreshold", ST_DEFAULTS), ("kurtosis", KURT_DEFAULTS),
-                      ("session_kurtosis", SESSION_KURT_DEFAULTS)):
+    for key, dflt in (
+        ("sumthreshold", ST_DEFAULTS),
+        ("kurtosis", KURT_DEFAULTS),
+        ("session_kurtosis", SESSION_KURT_DEFAULTS),
+    ):
         if p[key] is not None:
             unknown = set(p[key]) - set(dflt)
             if unknown:
-                raise ValueError(f"simple_flagging[{key!r}]: unknown keys {sorted(unknown)}")
+                raise ValueError(
+                    f"simple_flagging[{key!r}]: unknown keys {sorted(unknown)}"
+                )
             p[key] = {**dflt, **p[key]}
     return p
 
 
 # ----------------------------------------------------------------- helpers
 
-try:                                   # optional accelerators (same results)
+try:  # optional accelerators (same results)
     import bottleneck as _bn
-except ImportError:                    # pragma: no cover
+except ImportError:  # pragma: no cover
     _bn = None
 try:
     import numba as _numba
-except ImportError:                    # pragma: no cover
+except ImportError:  # pragma: no cover
     _numba = None
 
 
@@ -115,6 +143,7 @@ def _nanmedian(a, axis):
     if _bn is not None:
         return _bn.nanmedian(a, axis=axis)
     import warnings
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         return np.nanmedian(a, axis=axis)
@@ -134,12 +163,15 @@ def robust_sigma(r, mask):
 
 
 def _interpol_extrap(xc, yc, x):
-    """Linear interpolation that extrapolates beyond the end points (IDL INTERPOL)."""
+    """Linear interpolation that extrapolates beyond the end points (IDL
+    INTERPOL)."""
     y = np.interp(x, xc, yc)
     if xc.size >= 2:
         lo, hi = x < xc[0], x > xc[-1]
         y[lo] = yc[0] + (yc[1] - yc[0]) * (x[lo] - xc[0]) / (xc[1] - xc[0])
-        y[hi] = yc[-1] + (yc[-1] - yc[-2]) * (x[hi] - xc[-1]) / (xc[-1] - xc[-2])
+        y[hi] = yc[-1] + (yc[-1] - yc[-2]) * (x[hi] - xc[-1]) / (
+            xc[-1] - xc[-2]
+        )
     return y
 
 
@@ -152,7 +184,7 @@ def interp_bad(y, bad):
     fix = np.flatnonzero(bad & fin)
     if good.size < 2 or fix.size == 0:
         return y
-    y[fix] = np.interp(fix, good, y[good])       # clamps at the ends = nearest good
+    y[fix] = np.interp(fix, good, y[good])  # clamps at the ends = nearest good
     return y
 
 
@@ -164,6 +196,7 @@ def runs(v):
 
 
 # ------------------------------------------------------------ SumThreshold
+
 
 def st_background(r, mask, bw):
     """Smooth background along frequency per integration: medians of the
@@ -185,8 +218,8 @@ def st_background(r, mask, bw):
     nfull = (nb - 1) * bw
     yc = np.empty((nt, nb))
     nok = np.empty((nt, nb))
-    yc[:, :nb - 1] = _nanmedian(rr[:, :nfull].reshape(nt, nb - 1, bw), axis=2)
-    nok[:, :nb - 1] = ok[:, :nfull].reshape(nt, nb - 1, bw).sum(2)
+    yc[:, : nb - 1] = _nanmedian(rr[:, :nfull].reshape(nt, nb - 1, bw), axis=2)
+    nok[:, : nb - 1] = ok[:, :nfull].reshape(nt, nb - 1, bw).sum(2)
     yc[:, nb - 1] = _nanmedian(rr[:, nfull:], axis=1)
     nok[:, nb - 1] = ok[:, nfull:].sum(1)
     yc[nok < bw // 2] = np.nan
@@ -234,8 +267,12 @@ def st_pass(r, mask, chi1, maxm, rho, axis):
         pad = [(0, 0), (0, 0)]
         pad[axis] = (1, 0)
         cs, cc = np.pad(cs, pad), np.pad(cc, pad)
-        s = np.take(cs, np.arange(m, n + 1), axis) - np.take(cs, np.arange(0, n - m + 1), axis)
-        c = np.take(cc, np.arange(m, n + 1), axis) - np.take(cc, np.arange(0, n - m + 1), axis)
+        s = np.take(cs, np.arange(m, n + 1), axis) - np.take(
+            cs, np.arange(0, n - m + 1), axis
+        )
+        c = np.take(cc, np.arange(m, n + 1), axis) - np.take(
+            cc, np.arange(0, n - m + 1), axis
+        )
         chi = chi1 / rho ** np.log2(m)
         hit = ((c > 0.5) & (np.abs(s) > chi * c)).astype(float)
         if hit.any():
@@ -250,8 +287,18 @@ def st_pass(r, mask, chi1, maxm, rho, axis):
     return out
 
 
-def st_flag2d(data, sigma=6.0, maxmf=64, maxmt=32, rho=1.5, niter=2, grow=0,
-              chanfrac=0.6, intfrac=0.6, bgwidth=None):
+def st_flag2d(
+    data,
+    sigma=6.0,
+    maxmf=64,
+    maxmt=32,
+    rho=1.5,
+    niter=2,
+    grow=0,
+    chanfrac=0.6,
+    intfrac=0.6,
+    bgwidth=None,
+):
     """SumThreshold mask of one [nint, nchan] array (NaN = no data, also
     returned as flagged).  Returns (mask, rms of the residual)."""
     nt, nc = data.shape
@@ -263,8 +310,12 @@ def st_flag2d(data, sigma=6.0, maxmf=64, maxmt=32, rho=1.5, niter=2, grow=0,
         if not np.isfinite(s) or s <= 0:
             break
         rms = s
-        mask = st_pass(r, mask, sigma * s, maxmf, rho, axis=1)   # along frequency
-        mask = st_pass(r, mask, sigma * s, maxmt, rho, axis=0)   # then along time
+        mask = st_pass(
+            r, mask, sigma * s, maxmf, rho, axis=1
+        )  # along frequency
+        mask = st_pass(
+            r, mask, sigma * s, maxmt, rho, axis=0
+        )  # then along time
     if grow > 0:
         g0 = mask.copy()
         for k in range(1, min(grow, nc - 1) + 1):
@@ -278,6 +329,7 @@ def st_flag2d(data, sigma=6.0, maxmf=64, maxmt=32, rho=1.5, niter=2, grow=0,
 
 
 # ---------------------------------------------------------------- kurtosis
+
 
 def _running_kurtosis_np(x, kw):
     """numpy version of :func:`running_kurtosis` (sliding view)."""
@@ -300,7 +352,7 @@ def _running_kurtosis_np(x, kw):
     g = np.flatnonzero(ok)
     pos = var > 0
     kk[g[pos]] = m4[pos] / (m * var[pos] ** 2) - 3.0
-    k[kw:n - kw] = kk
+    k[kw : n - kw] = kk
     return k
 
 
@@ -371,7 +423,7 @@ def kurt_tighten(c, bad, nsig):
     def side_median(a, z):
         if z < a:
             return np.nan
-        v = c[a:z + 1]
+        v = c[a : z + 1]
         v = v[np.isfinite(v)]
         return np.median(v) if v.size else np.nan
 
@@ -387,8 +439,12 @@ def kurt_tighten(c, bad, nsig):
             continue
         xx = np.arange(br, er + 1, dtype=float)
         xl, xr = 0.5 * (l0 + l1), 0.5 * (r0 + r1)
-        base = yl + (yr - yl) * (xx - xl) / (xr - xl) if xr > xl else np.full(xx.size, yl)
-        dev = np.abs(c[br:er + 1] - base)
+        base = (
+            yl + (yr - yl) * (xx - xl) / (xr - xl)
+            if xr > xl
+            else np.full(xx.size, yl)
+        )
+        dev = np.abs(c[br : er + 1] - base)
         out[br + np.flatnonzero(dev > nsig * rms)] = True
     g = out.copy()
     out[1:] |= g[:-1]
@@ -396,8 +452,16 @@ def kurt_tighten(c, bad, nsig):
     return out
 
 
-def kurtosis_bad(c, protect=None, kwidth=50, klimit=2.25, kmax=15.0, tight=5,
-                 narrow=None, **_):
+def kurtosis_bad(
+    c,
+    protect=None,
+    kwidth=50,
+    klimit=2.25,
+    kmax=15.0,
+    tight=5,
+    narrow=None,
+    **_,
+):
     """Channels of one total-power spectrum ``c`` to replace.
 
     ``protect``: bool [nchan], channels that may hold a real line; they are
@@ -422,8 +486,8 @@ def kurtosis_bad(c, protect=None, kwidth=50, klimit=2.25, kmax=15.0, tight=5,
     if protect is not None and narrow:
         free = finish(raw)
         for b, e in zip(*runs(free)):
-            if e - b + 1 <= narrow and protect[b:e + 1].any():
-                bad[b:e + 1] = True
+            if e - b + 1 <= narrow and protect[b : e + 1].any():
+                bad[b : e + 1] = True
     return bad
 
 
@@ -439,8 +503,18 @@ def protect_topo_ranges_hz(rests_hz, ranges_kms, okpad=40.0):
 
 # -------------------------------------------------------- one scan's block
 
-def clean_block(data, intnum, sig, cal, exposure, freq_hz=None, protect_hz=(),
-                sumthreshold=None, kurtosis=None):
+
+def clean_block(
+    data,
+    intnum,
+    sig,
+    cal,
+    exposure,
+    freq_hz=None,
+    protect_hz=(),
+    sumthreshold=None,
+    kurtosis=None,
+):
     """Clean one scan's records of one (IF, pol, feed) IN PLACE.
 
     ``data`` [nrow, nchan] raw counts; ``intnum``, ``sig``, ``cal`` (bool),
@@ -485,7 +559,7 @@ def clean_block(data, intnum, sig, cal, exposure, freq_hz=None, protect_hz=(),
                     arr[t[keep]] = data[rows[keep]]
                     m, rms = st_flag2d(arr, **p)
                     out["rms"][(bool(s), bool(cs))] = rms
-                    smask |= m & np.isfinite(arr)      # only NEW flags
+                    smask |= m & np.isfinite(arr)  # only NEW flags
             for r in range(nrow):
                 bad = smask[t_of_row[r]]
                 if bad.any():
@@ -501,7 +575,7 @@ def clean_block(data, intnum, sig, cal, exposure, freq_hz=None, protect_hz=(),
                 rows = np.flatnonzero((t_of_row == t) & (sig == s))
                 if rows.size == 0:
                     continue
-                c = data[rows].astype(float).mean(0)       # total power, as gettp
+                c = data[rows].astype(float).mean(0)  # total power, as gettp
                 protect = None
                 if len(protect_hz) and freq_hz is not None:
                     f = freq_hz[rows[0]]
@@ -521,17 +595,21 @@ def clean_block(data, intnum, sig, cal, exposure, freq_hz=None, protect_hz=(),
 
 # ------------------------------------------------------------- dysh glue
 
+
 def _row_freqs(hdu, rows, nchan):
     """[nrow, nchan] topocentric sky frequency [Hz] of each raw row (FITS
     axis keywords CRVAL1/CDELT1/CRPIX1; CRPIX1 is 1-based)."""
-    crval, cdelt, crpix = (np.asarray(hdu.data[k][rows], float)
-                           for k in ("CRVAL1", "CDELT1", "CRPIX1"))
+    crval, cdelt, crpix = (
+        np.asarray(hdu.data[k][rows], float)
+        for k in ("CRVAL1", "CDELT1", "CRPIX1")
+    )
     ch = np.arange(nchan, dtype=float)[None, :] + 1.0
     return crval[:, None] + (ch - crpix[:, None]) * cdelt[:, None]
 
 
-def clean_scans_inplace(sdf, scans, ifnum, plnum, fdnum=0, params=None,
-                        protect_hz=()):
+def clean_scans_inplace(
+    sdf, scans, ifnum, plnum, fdnum=0, params=None, protect_hz=()
+):
     """Clean the raw records of ``scans`` (one IF, pol, feed) in the memory
     of the dysh ``GBTFITSLoad`` ``sdf``; the file on disk is not changed.
 
@@ -544,8 +622,12 @@ def clean_scans_inplace(sdf, scans, ifnum, plnum, fdnum=0, params=None,
     each raw channel (None when nothing was selected)."""
     p = merged_params(params)
     idx = sdf._index
-    sel = idx[idx["SCAN"].isin(list(scans)) & (idx["IFNUM"] == ifnum)
-              & (idx["PLNUM"] == plnum) & (idx["FDNUM"] == fdnum)]
+    sel = idx[
+        idx["SCAN"].isin(list(scans))
+        & (idx["IFNUM"] == ifnum)
+        & (idx["PLNUM"] == plnum)
+        & (idx["FDNUM"] == fdnum)
+    ]
     qa, n_rep, n_rec = [], None, 0
     for (scan, fi, bt), g in sel.groupby(["SCAN", "FITSINDEX", "BINTABLE"]):
         hdu = sdf._sdf[int(fi)]._bintable[int(bt)]
@@ -553,22 +635,40 @@ def clean_scans_inplace(sdf, scans, ifnum, plnum, fdnum=0, params=None,
         col = hdu.data["DATA"]
         data = np.array(col[rows], float)
         nchan = data.shape[1]
-        freq = (_row_freqs(hdu, rows, nchan)
-                if (len(protect_hz) and p["kurtosis"] is not None) else None)
+        freq = (
+            _row_freqs(hdu, rows, nchan)
+            if (len(protect_hz) and p["kurtosis"] is not None)
+            else None
+        )
         sig = g["SIG"].astype(str).str.strip().eq("T").to_numpy()
         cal = g["CAL"].astype(str).str.strip().eq("T").to_numpy()
-        out = clean_block(data, g["INTNUM"].to_numpy(), sig, cal,
-                          g["EXPOSURE"].to_numpy(float), freq, protect_hz,
-                          p["sumthreshold"], p["kurtosis"])
+        out = clean_block(
+            data,
+            g["INTNUM"].to_numpy(),
+            sig,
+            cal,
+            g["EXPOSURE"].to_numpy(float),
+            freq,
+            protect_hz,
+            p["sumthreshold"],
+            p["kurtosis"],
+        )
         col[rows] = data.astype(col.dtype)
         rep = out["st"] | out["kurt"]
         n_rep = rep.sum(0) if n_rep is None else n_rep + rep.sum(0)
         n_rec += len(rows)
-        qa.append(dict(scan=int(scan), ifnum=int(ifnum), plnum=int(plnum),
-                       n_rows=len(rows), n_int=out["n_int"],
-                       pct_sumthreshold=100.0 * out["st"].mean(),
-                       pct_kurtosis=100.0 * out["kurt"].mean(),
-                       st_skipped=out["skipped"]))
+        qa.append(
+            dict(
+                scan=int(scan),
+                ifnum=int(ifnum),
+                plnum=int(plnum),
+                n_rows=len(rows),
+                n_int=out["n_int"],
+                pct_sumthreshold=100.0 * out["st"].mean(),
+                pct_kurtosis=100.0 * out["kurt"].mean(),
+                st_skipped=out["skipped"],
+            )
+        )
     return qa, (None if n_rep is None else n_rep / max(n_rec, 1))
 
 
@@ -586,7 +686,7 @@ def wide_clusters(hits, protect, max_gap=12, wide=12):
         while j + 1 < b.size and b[j + 1] - e[j] - 1 <= max_gap:
             j += 1
         lo, hi = int(b[i]), int(e[j])
-        if hi - lo + 1 > wide and protect[lo:hi + 1].any():
+        if hi - lo + 1 > wide and protect[lo : hi + 1].any():
             out.append((lo, hi))
         i = j + 1
     return out
@@ -603,8 +703,8 @@ def fill_runs_linear(spec, mask, k=10):
     b, e = runs(mask)
     for lo, hi in zip(b, e):
         lo, hi = int(lo), int(hi)
-        left = y[max(0, lo - k):lo][~mask[max(0, lo - k):lo]]
-        right = y[hi + 1:hi + 1 + k][~mask[hi + 1:hi + 1 + k]]
+        left = y[max(0, lo - k) : lo][~mask[max(0, lo - k) : lo]]
+        right = y[hi + 1 : hi + 1 + k][~mask[hi + 1 : hi + 1 + k]]
         a = np.nanmedian(left) if np.isfinite(left).any() else np.nan
         c = np.nanmedian(right) if np.isfinite(right).any() else np.nan
         if not np.isfinite(a):
@@ -613,10 +713,10 @@ def fill_runs_linear(spec, mask, k=10):
             c = a
         # the medians sit at the centres of their k-channel blocks
         xl, xr = lo - 0.5 * (k + 1), hi + 0.5 * (k + 1)
-        y[lo:hi + 1] = a + (c - a) * (np.arange(lo, hi + 1) - xl) / (xr - xl)
+        y[lo : hi + 1] = a + (c - a) * (np.arange(lo, hi + 1) - xl) / (xr - xl)
     m = np.ma.getmaskarray(d) & ~mask
     spec._data = np.ma.array(y, mask=m)
-    try:                                    # read-only in some dysh versions
+    try:  # read-only in some dysh versions
         spec.mask = m
     except Exception:
         pass
@@ -635,20 +735,22 @@ def join_spans(spans, gap_hz=0.0):
     return [tuple(o) for o in out]
 
 
-def session_kurtosis_inplace(sdf, scans, ifnum, plnum, fdnum=0, kparams=None,
-                             protect_hz=()):
+def session_kurtosis_inplace(
+    sdf, scans, ifnum, plnum, fdnum=0, kparams=None, protect_hz=()
+):
     """Steady carriers too weak to see in one dump: the running-kurtosis test
     on the SESSION-averaged raw spectrum, then interpolation in every record.
 
     Per switching state, every record of ``scans`` (one IF, pol, feed) is
-    averaged on the topocentric grid of the state's first record (each
-    record shifted by a whole number of channels, so a carrier at a fixed
-    sky frequency stays in one channel despite Doppler tracking).
+    averaged on the topocentric grid of the state's first record (each record
+    shifted by a whole number of channels, so a carrier at a fixed sky
+    frequency stays in one channel despite Doppler tracking).
     :func:`kurtosis_bad` on that average minus its running median over the
-    kurtosis window (the bandpass, which averaging does not shrink; ``kparams``, protected
-    ``protect_hz`` as for the per-dump test) gives bad sky frequencies; the
-    union over both states is interpolated in EVERY record, each through its
-    own frequency axis, so a carrier is removed in both switching phases.
+    kurtosis window (the bandpass, which averaging does not shrink;
+    ``kparams``, protected ``protect_hz`` as for the per-dump test) gives bad
+    sky frequencies; the union over both states is interpolated in EVERY
+    record, each through its own frequency axis, so a carrier is removed in
+    both switching phases.
 
     Wide in-window carrier combs (:func:`wide_clusters`, ``wide`` /
     ``max_gap``) are returned as topocentric (lo, hi) ranges for the caller
@@ -666,28 +768,51 @@ def session_kurtosis_inplace(sdf, scans, ifnum, plnum, fdnum=0, kparams=None,
     ``vframe_kms`` the median VFRAME of the records [km/s]."""
     kp = dict(KURT_DEFAULTS if kparams is None else kparams)
     idx = sdf._index
-    sel = idx[idx["SCAN"].isin(list(scans)) & (idx["IFNUM"] == ifnum)
-              & (idx["PLNUM"] == plnum) & (idx["FDNUM"] == fdnum)]
-    out = dict(bad_hz=np.array([]), n_rep=None, wide_hz=[], free_hz=np.array([]),
-               vframe_kms=np.nan, chan_hz=np.nan)
+    sel = idx[
+        idx["SCAN"].isin(list(scans))
+        & (idx["IFNUM"] == ifnum)
+        & (idx["PLNUM"] == plnum)
+        & (idx["FDNUM"] == fdnum)
+    ]
+    out = dict(
+        bad_hz=np.array([]),
+        n_rep=None,
+        wide_hz=[],
+        free_hz=np.array([]),
+        vframe_kms=np.nan,
+        chan_hz=np.nan,
+    )
     if sel.empty:
         return out
     vf = []
-    blocks = []                         # (hdu, rows, data, crval, cdelt, crpix, sig)
+    blocks = []  # (hdu, rows, data, crval, cdelt, crpix, sig)
     for (fi, bt), g in sel.groupby(["FITSINDEX", "BINTABLE"]):
         hdu = sdf._sdf[int(fi)]._bintable[int(bt)]
         rows = g["ROW"].to_numpy()
-        crval, cdelt, crpix = (np.asarray(hdu.data[k][rows], float)
-                               for k in ("CRVAL1", "CDELT1", "CRPIX1"))
-        blocks.append((hdu, rows, np.array(hdu.data["DATA"][rows], float), crval, cdelt,
-                       crpix, g["SIG"].astype(str).str.strip().eq("T").to_numpy()))
+        crval, cdelt, crpix = (
+            np.asarray(hdu.data[k][rows], float)
+            for k in ("CRVAL1", "CDELT1", "CRPIX1")
+        )
+        blocks.append(
+            (
+                hdu,
+                rows,
+                np.array(hdu.data["DATA"][rows], float),
+                crval,
+                cdelt,
+                crpix,
+                g["SIG"].astype(str).str.strip().eq("T").to_numpy(),
+            )
+        )
         try:
             vf.append(np.asarray(hdu.data["VFRAME"][rows], float))
         except (KeyError, ValueError):
             pass
     if vf:
         out["vframe_kms"] = float(np.median(np.concatenate(vf))) / 1e3
-    out["chan_hz"] = float(np.median(np.abs(np.concatenate([b[4] for b in blocks]))))
+    out["chan_hz"] = float(
+        np.median(np.abs(np.concatenate([b[4] for b in blocks])))
+    )
     cat = list(kp.get("catalogue") or ())
     nchan = blocks[0][2].shape[1]
     ch = np.arange(nchan)
@@ -703,10 +828,13 @@ def session_kurtosis_inplace(sdf, scans, ifnum, plnum, fdnum=0, kparams=None,
                 if ref is None:
                     ref = (crval[r], cdelt[r], crpix[r])
                     f_ref = ref[0] + (ch + 1 - ref[2]) * ref[1]
-                # channel of this record holding the reference channel 0's sky frequency
-                off = int(np.rint((f_ref[0] - crval[r]) / cdelt[r] + crpix[r] - 1))
+                # channel of this record holding the reference channel 0's sky
+                # frequency
+                off = int(
+                    np.rint((f_ref[0] - crval[r]) / cdelt[r] + crpix[r] - 1)
+                )
                 lo, hi = max(0, -off), min(nchan, nchan - off)
-                y = data[r, lo + off:hi + off]
+                y = data[r, lo + off : hi + off]
                 ok = np.isfinite(y)
                 acc[lo:hi][ok] += y[ok]
                 cnt[lo:hi][ok] += 1
@@ -723,39 +851,55 @@ def session_kurtosis_inplace(sdf, scans, ifnum, plnum, fdnum=0, kparams=None,
         # so within a window the bandpass slope, not the noise, would set the
         # spread and hide a carrier: test the running-median residual.
         from .staged_flagging import _highpass
+
         hp = _highpass(avg, 2 * int(kp["kwidth"]) + 1)
         bad = kurtosis_bad(hp, protect, **kp)
         free = kurtosis_bad(hp, None, **{**kp, "narrow": None})
         free_hz.append(f_ref[free])
         spans = []
         if kp.get("wide") is not None and protect is not None:
-            spans += wide_clusters(free, protect, kp.get("max_gap", 12), kp["wide"])
+            spans += wide_clusters(
+                free, protect, kp.get("max_gap", 12), kp["wide"]
+            )
         if cat:
             catm = np.zeros(nchan, bool)
             for c0, h in cat:
                 catm |= np.abs(f_ref - c0) <= h
-            bad |= catm                         # interpolate catalogue carriers
+            bad |= catm  # interpolate catalogue carriers
             if kp.get("wide") is not None and protect is not None:
-                # catalogue comb inside a protected range: mask where active here
-                spans += [(lo, hi) for lo, hi in
-                          wide_clusters(catm, protect, kp.get("max_gap", 12), kp["wide"])
-                          if free[lo:hi + 1].any()]
+                # catalogue comb inside a protected range: mask where active
+                # here
+                spans += [
+                    (lo, hi)
+                    for lo, hi in wide_clusters(
+                        catm, protect, kp.get("max_gap", 12), kp["wide"]
+                    )
+                    if free[lo : hi + 1].any()
+                ]
         for lo, hi in spans:
-            bad[lo:hi + 1] = True               # interpolate the whole span (no ghost)
+            bad[lo : hi + 1] = True  # interpolate the whole span (no ghost)
             fa, fb = f_ref[max(lo - 1, 0)], f_ref[min(hi + 1, nchan - 1)]
             wide_hz.append((min(fa, fb), max(fa, fb)))
         bad_hz.append(f_ref[bad])
     bad_hz = np.unique(np.concatenate(bad_hz)) if bad_hz else np.array([])
     n_rep = np.zeros(nchan)
-    out.update(bad_hz=bad_hz, n_rep=n_rep, wide_hz=wide_hz,
-               free_hz=np.unique(np.concatenate(free_hz)) if free_hz else np.array([]))
+    out.update(
+        bad_hz=bad_hz,
+        n_rep=n_rep,
+        wide_hz=wide_hz,
+        free_hz=(
+            np.unique(np.concatenate(free_hz)) if free_hz else np.array([])
+        ),
+    )
     if bad_hz.size == 0:
         return out
     for hdu, rows, data, crval, cdelt, crpix, sig in blocks:
         col = hdu.data["DATA"]
         changed = False
         for r in range(len(rows)):
-            c = np.rint((bad_hz - crval[r]) / cdelt[r] + crpix[r] - 1).astype(int)
+            c = np.rint((bad_hz - crval[r]) / cdelt[r] + crpix[r] - 1).astype(
+                int
+            )
             c = c[(c >= 0) & (c < nchan)]
             if c.size == 0:
                 continue
@@ -790,26 +934,58 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
     found = []
     for src, name, scans, ifnum, plnum in todo:
         rests, ranges = cfg.line_protect_list(cfg.window_of(ifnum))
-        protect_hz = protect_topo_ranges_hz(rests, ranges, kp.get("okpad", 40.0))
-        rows, interp = clean_scans_inplace(sdf, scans, ifnum, plnum, fdnum, p, protect_hz)
+        protect_hz = protect_topo_ranges_hz(
+            rests, ranges, kp.get("okpad", 40.0)
+        )
+        rows, interp = clean_scans_inplace(
+            sdf, scans, ifnum, plnum, fdnum, p, protect_hz
+        )
         n_sess_hz = 0
         wide_hz = []
         chan_hz = np.nan
         if p["session_kurtosis"] is not None:
             sk = p["session_kurtosis"]
             so = session_kurtosis_inplace(
-                sdf, scans, ifnum, plnum, fdnum, sk,
-                protect_topo_ranges_hz(rests, ranges, sk.get("okpad", 40.0)))
+                sdf,
+                scans,
+                ifnum,
+                plnum,
+                fdnum,
+                sk,
+                protect_topo_ranges_hz(rests, ranges, sk.get("okpad", 40.0)),
+            )
             bad_hz, n_rep, wide_hz = so["bad_hz"], so["n_rep"], so["wide_hz"]
-            hit_rows += [dict(session=session, name=name, ifnum=int(ifnum), plnum=int(plnum),
-                              f_hz=float(f), vframe_kms=so["vframe_kms"],
-                              chan_hz=so["chan_hz"]) for f in so["free_hz"]]
+            hit_rows += [
+                dict(
+                    session=session,
+                    name=name,
+                    ifnum=int(ifnum),
+                    plnum=int(plnum),
+                    f_hz=float(f),
+                    vframe_kms=so["vframe_kms"],
+                    chan_hz=so["chan_hz"],
+                )
+                for f in so["free_hz"]
+            ]
             n_sess_hz = int(bad_hz.size)
             chan_hz = so["chan_hz"]
             n_rec = sum(r["n_rows"] for r in rows)
             if interp is not None and n_rep is not None and n_rec:
                 interp = np.minimum(interp + n_rep / n_rec, 1.0)
-        found.append([src, name, scans, ifnum, plnum, rows, interp, n_sess_hz, wide_hz, chan_hz])
+        found.append(
+            [
+                src,
+                name,
+                scans,
+                ifnum,
+                plnum,
+                rows,
+                interp,
+                n_sess_hz,
+                wide_hz,
+                chan_hz,
+            ]
+        )
     # A carrier comb is in both pols: each pol masks the union of the pols'
     # spans for that (position, IF), joined across gaps of <= ``join``
     # channels (the comb between two detected clusters is too evenly filled
@@ -820,47 +996,96 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
         groups.setdefault((f[1], f[3]), []).append(f)
     for fs in groups.values():
         spans = [w for f in fs for w in f[8]]
-        ch = np.nanmedian([f[9] for f in fs]) if any(np.isfinite(f[9]) for f in fs) else np.nan
+        ch = (
+            np.nanmedian([f[9] for f in fs])
+            if any(np.isfinite(f[9]) for f in fs)
+            else np.nan
+        )
         gap = sk.get("join", 0) * ch if np.isfinite(ch) else 0.0
         joined = join_spans(spans, gap)
         for f in fs:
             f[8] = joined
-    for src, name, scans, ifnum, plnum, rows, interp, n_sess_hz, wide_hz, _ in found:
+    for (
+        src,
+        name,
+        scans,
+        ifnum,
+        plnum,
+        rows,
+        interp,
+        n_sess_hz,
+        wide_hz,
+        _,
+    ) in found:
         for r in rows:
-            r.update(session=session, source=src, name=name,
-                     n_session_kurtosis_chans=n_sess_hz,
-                     comb_masks_mhz=";".join(f"{a/1e6:.4f}-{b/1e6:.4f}" for a, b in wide_hz))
+            r.update(
+                session=session,
+                source=src,
+                name=name,
+                n_session_kurtosis_chans=n_sess_hz,
+                comb_masks_mhz=";".join(
+                    f"{a/1e6:.4f}-{b/1e6:.4f}" for a, b in wide_hz
+                ),
+            )
         try:
-            sb = sdf.getfs(scan=scans, fdnum=fdnum, ifnum=ifnum, plnum=plnum,
-                           fold=True, apply_flags=True)
+            sb = sdf.getfs(
+                scan=scans,
+                fdnum=fdnum,
+                ifnum=ifnum,
+                plnum=plnum,
+                fold=True,
+                apply_flags=True,
+            )
         except Exception as e:
-            print(f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}")
+            print(
+                f"  ! getfs failed {session} {name} if{ifnum} pl{plnum}: {e}"
+            )
             continue
         tsys = {int(so.scan): float(np.nanmean(so.tsys)) for so in sb}
         tmax = p["tsys_max"]
-        keep = [s for s in scans if s in tsys and (tmax is None or tsys[s] <= tmax)]
+        keep = [
+            s for s in scans if s in tsys and (tmax is None or tsys[s] <= tmax)
+        ]
         for r in rows:
             r["tsys"] = tsys.get(r["scan"], np.nan)
             r["tsys_cut"] = r["scan"] not in keep
         qa_rows += rows
         if not keep:
-            print(f"  ! {session} {name} if{ifnum} pl{plnum}: no scan passes "
-                  f"Tsys <= {tmax} K, skipped")
+            print(
+                f"  ! {session} {name} if{ifnum} pl{plnum}: no scan passes "
+                f"Tsys <= {tmax} K, skipped"
+            )
             continue
         try:
-            sb2 = sb if len(keep) == len(tsys) else sdf.getfs(
-                scan=keep, fdnum=fdnum, ifnum=ifnum, plnum=plnum, fold=True,
-                apply_flags=True)
+            sb2 = (
+                sb
+                if len(keep) == len(tsys)
+                else sdf.getfs(
+                    scan=keep,
+                    fdnum=fdnum,
+                    ifnum=ifnum,
+                    plnum=plnum,
+                    fold=True,
+                    apply_flags=True,
+                )
+            )
             ta = sb2.timeaverage(weights="tsys")
             n_comb = 0
             if wide_hz:
-                # in-window carrier combs: replace in this session's average, on
-                # the topocentric axis (before set_frame), with fold ghosts
-                from .calibrate import _nan_fill_masked, fs_throw_hz, topocentric_rfi_mask
+                # in-window carrier combs: replace in this session's average,
+                # on the topocentric axis (before set_frame), with fold ghosts
+                from .calibrate import (
+                    _nan_fill_masked,
+                    fs_throw_hz,
+                    topocentric_rfi_mask,
+                )
+
                 throw = fs_throw_hz(sdf._index, keep, ifnum, plnum)
-                cm = topocentric_rfi_mask(ta.spectral_axis.to_value("Hz"),
-                                          [(0.5 * (a + b), 0.5 * (b - a)) for a, b in wide_hz],
-                                          throw)
+                cm = topocentric_rfi_mask(
+                    ta.spectral_axis.to_value("Hz"),
+                    [(0.5 * (a + b), 0.5 * (b - a)) for a, b in wide_hz],
+                    throw,
+                )
                 n_comb = int(cm.sum())
                 if sk.get("comb_fill", "interp") == "nan":
                     _nan_fill_masked(ta, cm)
@@ -870,37 +1095,62 @@ def reduce_todo(cfg, sdf, session, todo, fdnum=0, verbose=True):
                         interp = np.where(cm, 1.0, interp)
             ta.set_frame("lsrk")
         except Exception as e:
-            print(f"  ! timeaverage failed {session} {name} if{ifnum} pl{plnum}: {e}")
+            print(
+                f"  ! timeaverage failed {session} {name} if{ifnum} "
+                f"pl{plnum}: {e}"
+            )
             continue
         n_int = int(sum(len(np.atleast_1d(so.tsys)) for so in sb))
-        n_kept = int(sum(len(np.atleast_1d(so.tsys)) for so in sb if int(so.scan) in keep))
-        payload = dict(spec=ta, session=session, source=src, name=name,
-                       ifnum=ifnum, plnum=plnum,
-                       exposure=float(ta.meta.get("EXPOSURE", np.nan)),
-                       tsys=float(ta.meta.get("TSYS", np.nan)),
-                       n_int=n_int, n_flagged=n_int - n_kept)
+        n_kept = int(
+            sum(
+                len(np.atleast_1d(so.tsys))
+                for so in sb
+                if int(so.scan) in keep
+            )
+        )
+        payload = dict(
+            spec=ta,
+            session=session,
+            source=src,
+            name=name,
+            ifnum=ifnum,
+            plnum=plnum,
+            exposure=float(ta.meta.get("EXPOSURE", np.nan)),
+            tsys=float(ta.meta.get("TSYS", np.nan)),
+            n_int=n_int,
+            n_flagged=n_int - n_kept,
+        )
         cp = cache_path(cfg, session, name, ifnum, plnum)
         with open(cp, "wb") as f:
             pickle.dump(payload, f)
         if interp is not None:
             np.save(cp.with_suffix(".interp.npy"), interp.astype(np.float32))
         if verbose:
-            st = np.mean([r["pct_sumthreshold"] for r in rows]) if rows else 0.0
+            st = (
+                np.mean([r["pct_sumthreshold"] for r in rows]) if rows else 0.0
+            )
             ku = np.mean([r["pct_kurtosis"] for r in rows]) if rows else 0.0
-            print(f"  {session} {name} if{ifnum} pl{plnum}: {len(keep)}/{len(scans)} "
-                  f"scans pass Tsys, replaced {st:.2f}% SumThreshold + {ku:.2f}% "
-                  f"kurtosis, {n_sess_hz} session-kurtosis channels, "
-                  f"{n_comb} comb channels masked, "
-                  f"exp={payload['exposure']:.0f}s, Tsys={payload['tsys']:.1f}K")
+            print(
+                f"  {session} {name} if{ifnum} pl{plnum}: "
+                f"{len(keep)}/{len(scans)} "
+                f"scans pass Tsys, replaced {st:.2f}% SumThreshold + "
+                f"{ku:.2f}% "
+                f"kurtosis, {n_sess_hz} session-kurtosis channels, "
+                f"{n_comb} comb channels masked, "
+                f"exp={payload['exposure']:.0f}s, Tsys={payload['tsys']:.1f}K"
+            )
     if hit_rows:
         import pandas as pd
-        pd.DataFrame(hit_rows).to_csv(cfg.cache_dir / f"{session}_carrier_hits.csv",
-                                      index=False)
+
+        pd.DataFrame(hit_rows).to_csv(
+            cfg.cache_dir / f"{session}_carrier_hits.csv", index=False
+        )
     return qa_rows
 
 
-def build_carrier_catalogue(cfg, bin_hz=None, min_sessions=2, min_vspread_kms=1.0,
-                            write=True):
+def build_carrier_catalogue(
+    cfg, bin_hz=None, min_sessions=2, min_vspread_kms=1.0, write=True
+):
     """Cross-session catalogue of topocentric carrier CHANNELS from the first
     pass's ``{session}_carrier_hits.csv`` (unprotected session-kurtosis hits).
 
@@ -928,7 +1178,10 @@ def build_carrier_catalogue(cfg, bin_hz=None, min_sessions=2, min_vspread_kms=1.
     h = pd.concat([pd.read_csv(f) for f in files])
     if bin_hz is None:
         if "chan_hz" not in h or not h["chan_hz"].notna().any():
-            raise ValueError("hit files have no chan_hz column: pass bin_hz (|CDELT1| in Hz)")
+            raise ValueError(
+                "hit files have no chan_hz column: pass bin_hz (|CDELT1| in "
+                "Hz)"
+            )
         bin_hz = float(h["chan_hz"].median())
     vf = h.groupby("session")["vframe_kms"].median()
     keep = {}
@@ -939,27 +1192,41 @@ def build_carrier_catalogue(cfg, bin_hz=None, min_sessions=2, min_vspread_kms=1.
             if len(sess) < min_sessions:
                 continue
             v = vf.loc[sess]
-            spread = float(np.nanmax(v) - np.nanmin(v)) if v.notna().any() else 0.0
+            spread = (
+                float(np.nanmax(v) - np.nanmin(v)) if v.notna().any() else 0.0
+            )
             if spread < min_vspread_kms:
                 continue
             c = (b + 0.5 - shift) * bin_hz
-            keep[round(c, 1)] = dict(center_hz=c, halfwidth_hz=0.5 * bin_hz,
-                                     n_sessions=len(sess), vspread_kms=spread, n_hits=len(g))
-    cat = pd.DataFrame(sorted(keep.values(), key=lambda r: r["center_hz"]), columns=cols)
+            keep[round(c, 1)] = dict(
+                center_hz=c,
+                halfwidth_hz=0.5 * bin_hz,
+                n_sessions=len(sess),
+                vspread_kms=spread,
+                n_hits=len(g),
+            )
+    cat = pd.DataFrame(
+        sorted(keep.values(), key=lambda r: r["center_hz"]), columns=cols
+    )
     if write:
-        cat.to_csv(cfg.reduced_dir / "simple_carrier_catalogue.csv", index=False)
+        cat.to_csv(
+            cfg.reduced_dir / "simple_carrier_catalogue.csv", index=False
+        )
     return cat
+
 
 def _rec(spec, rests, interp=None, n_scans=None):
     """Plain-numpy record of one spectrum (no dysh objects)."""
     f = spec.spectral_axis.to_value("Hz")
-    return dict(freq_hz=np.asarray(f, float),
-                vel_kms={ln: C_KMS * (r - f) / r for ln, r in rests.items()},
-                ta_K=np.asarray(spec.flux.value, float),
-                tsys=float(spec.meta.get("TSYS", np.nan)),
-                exposure_s=float(spec.meta.get("EXPOSURE", np.nan)),
-                interp_frac=None if interp is None else np.asarray(interp, float),
-                n_scans=n_scans)
+    return dict(
+        freq_hz=np.asarray(f, float),
+        vel_kms={ln: C_KMS * (r - f) / r for ln, r in rests.items()},
+        ta_K=np.asarray(spec.flux.value, float),
+        tsys=float(spec.meta.get("TSYS", np.nan)),
+        exposure_s=float(spec.meta.get("EXPOSURE", np.nan)),
+        interp_frac=None if interp is None else np.asarray(interp, float),
+        n_scans=n_scans,
+    )
 
 
 def _weighted_interp_frac(parts, f_out):
@@ -970,7 +1237,11 @@ def _weighted_interp_frac(parts, f_out):
     num = np.zeros(f_out.size)
     den = 0.0
     for f, fr, tsys, expo in parts:
-        w = expo / tsys ** 2 if (np.isfinite(tsys) and tsys > 0 and np.isfinite(expo)) else 1.0
+        w = (
+            expo / tsys**2
+            if (np.isfinite(tsys) and tsys > 0 and np.isfinite(expo))
+            else 1.0
+        )
         o = np.argsort(f)
         num += w * np.interp(f_out, f[o], fr[o], left=np.nan, right=np.nan)
         den += w
@@ -992,53 +1263,110 @@ def build_source_record(cfg, name, window, plnums=(0, 1), verbose=True):
     by_sess = {}
     for pl in plnums:
         for pay in load_cache(cfg, name, w["ifnums"], pl):
-            cp = cfg.cache_dir / f"{pay['session']}_{name}_if{pay['ifnum']}_pl{pl}.interp.npy"
+            cp = (
+                cfg.cache_dir
+                / f"{pay['session']}_{name}_if{pay['ifnum']}_pl{pl}.interp.npy"
+            )
             interp = np.load(cp).astype(float) if cp.exists() else None
-            by_sess.setdefault(pay["session"], {}).setdefault(pl, []).append((pay, interp))
+            by_sess.setdefault(pay["session"], {}).setdefault(pl, []).append(
+                (pay, interp)
+            )
 
     sessions = {}
     for sess in sorted(by_sess):
         recs, pol_specs, pol_parts = {}, [], []
         for pl in sorted(by_sess[sess]):
             items = by_sess[sess][pl]
-            spec = frame_aware_average([p["spec"] for p, _ in items], weights="tsys")
-            parts = [(p["spec"].spectral_axis.to_value("Hz"), fr, p["tsys"], p["exposure"])
-                     for p, fr in items]
-            fr = _weighted_interp_frac(parts, spec.spectral_axis.to_value("Hz"))
+            spec = frame_aware_average(
+                [p["spec"] for p, _ in items], weights="tsys"
+            )
+            parts = [
+                (
+                    p["spec"].spectral_axis.to_value("Hz"),
+                    fr,
+                    p["tsys"],
+                    p["exposure"],
+                )
+                for p, fr in items
+            ]
+            fr = _weighted_interp_frac(
+                parts, spec.spectral_axis.to_value("Hz")
+            )
             recs[pol[pl]] = _rec(spec, rests, fr, n_scans=None)
             pol_specs.append(spec)
-            pol_parts.append((spec.spectral_axis.to_value("Hz"), fr,
-                              recs[pol[pl]]["tsys"], recs[pol[pl]]["exposure_s"]))
+            pol_parts.append(
+                (
+                    spec.spectral_axis.to_value("Hz"),
+                    fr,
+                    recs[pol[pl]]["tsys"],
+                    recs[pol[pl]]["exposure_s"],
+                )
+            )
         ii = frame_aware_average(pol_specs, weights="tsys")
-        recs["II"] = _rec(ii, rests, _weighted_interp_frac(pol_parts, ii.spectral_axis.to_value("Hz")))
+        recs["II"] = _rec(
+            ii,
+            rests,
+            _weighted_interp_frac(pol_parts, ii.spectral_axis.to_value("Hz")),
+        )
         sessions[sess] = recs
 
     comb = combine_position(cfg, name, window, plnums=plnums, verbose=verbose)
     total, tot_parts = {}, []
     for pl, spec in comb["per_pol"].items():
         f_out = spec.spectral_axis.to_value("Hz")
-        parts = [(sessions[s][pol[pl]]["freq_hz"], sessions[s][pol[pl]]["interp_frac"],
-                  sessions[s][pol[pl]]["tsys"], sessions[s][pol[pl]]["exposure_s"])
-                 for s in sessions if pol[pl] in sessions[s]]
+        parts = [
+            (
+                sessions[s][pol[pl]]["freq_hz"],
+                sessions[s][pol[pl]]["interp_frac"],
+                sessions[s][pol[pl]]["tsys"],
+                sessions[s][pol[pl]]["exposure_s"],
+            )
+            for s in sessions
+            if pol[pl] in sessions[s]
+        ]
         total[pol[pl]] = _rec(spec, rests, _weighted_interp_frac(parts, f_out))
-        tot_parts.append((f_out, total[pol[pl]]["interp_frac"], total[pol[pl]]["tsys"],
-                          total[pol[pl]]["exposure_s"]))
+        tot_parts.append(
+            (
+                f_out,
+                total[pol[pl]]["interp_frac"],
+                total[pol[pl]]["tsys"],
+                total[pol[pl]]["exposure_s"],
+            )
+        )
     si = comb["stokes_i"]
-    total["II"] = _rec(si, rests, _weighted_interp_frac(tot_parts, si.spectral_axis.to_value("Hz")))
+    total["II"] = _rec(
+        si,
+        rests,
+        _weighted_interp_frac(tot_parts, si.spectral_axis.to_value("Hz")),
+    )
 
-    meta = dict(name=name, window=window, lines=list(w["lines"]), restfreqs_hz=rests,
-                project=cfg.project, frame="LSRK", velocity="radio", units="Ta [K]",
-                simple_flagging=merged_params(cfg.simple_flagging)
-                if getattr(cfg, "simple_flagging", None) is not None else None,
-                staged_flagging=bool(getattr(cfg, "staged_flagging", False)),
-                ohreduce=version("ohreduce"), dysh=version("dysh"),
-                created=datetime.datetime.now().isoformat(timespec="seconds"),
-                note="pre-baseline; interp_frac = fraction of raw records "
-                     "interpolated per channel (approximate after fold/frame shift)")
+    meta = dict(
+        name=name,
+        window=window,
+        lines=list(w["lines"]),
+        restfreqs_hz=rests,
+        project=cfg.project,
+        frame="LSRK",
+        velocity="radio",
+        units="Ta [K]",
+        simple_flagging=(
+            merged_params(cfg.simple_flagging)
+            if getattr(cfg, "simple_flagging", None) is not None
+            else None
+        ),
+        staged_flagging=bool(getattr(cfg, "staged_flagging", False)),
+        ohreduce=version("ohreduce"),
+        dysh=version("dysh"),
+        created=datetime.datetime.now().isoformat(timespec="seconds"),
+        note="pre-baseline; interp_frac = fraction of raw records "
+        "interpolated per channel (approximate after fold/frame shift)",
+    )
     return dict(meta=meta, sessions=sessions, total=total)
 
 
-def write_source_pickle(cfg, name, window, path=None, plnums=(0, 1), verbose=True):
+def write_source_pickle(
+    cfg, name, window, path=None, plnums=(0, 1), verbose=True
+):
     """Write ``{reduced_dir}/simple/{name}_{window}.pkl``: a dict, in order,
     ``meta``, ``sessions`` ({"s01": {"YY": rec, "XX": rec, "II": rec}, ...})
     and ``total`` ({"YY", "XX", "II"}, the stage-2 combination).  Each rec
@@ -1050,7 +1378,11 @@ def write_source_pickle(cfg, name, window, path=None, plnums=(0, 1), verbose=Tru
     from pathlib import Path
 
     rec = build_source_record(cfg, name, window, plnums, verbose)
-    path = Path(path) if path else cfg.reduced_dir / "simple" / f"{name}_{window}.pkl"
+    path = (
+        Path(path)
+        if path
+        else cfg.reduced_dir / "simple" / f"{name}_{window}.pkl"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
         pickle.dump(rec, f, protocol=pickle.HIGHEST_PROTOCOL)

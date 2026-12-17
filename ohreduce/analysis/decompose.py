@@ -1,6 +1,9 @@
 """bayes_spec Gaussian-decomposition wrapper for OH (and other tracer)
 spectra.
 
+bayes_spec: https://github.com/tvwenger/bayes_spec; cite
+Wenger, T. V. 2024, JOSS, 9, 7201, doi:10.21105/joss.07201.
+
 Usage (needs the ``bayes`` extra)::
 
     from ohreduce.analysis import decompose

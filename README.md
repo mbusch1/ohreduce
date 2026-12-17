@@ -449,7 +449,9 @@ res = scaleheight.run(cfg, load_hi, name_to_galactic,
                       positions=["108+1", "108+2", "108+4", "108+5"])
 ```
 
-Gaussian decomposition (needs the `bayes` extra):
+Gaussian decomposition (needs the `bayes` extra). This uses
+[bayes_spec](https://github.com/tvwenger/bayes_spec); cite it if you publish
+results from it (Wenger, T. V. 2024, JOSS, 9, 7201, doi:10.21105/joss.07201).
 
 ```python
 from ohreduce.analysis import decompose
@@ -1677,7 +1679,7 @@ crashes curve_fit; HI fit failures are silently ignored.
 
 ### ohreduce/analysis/decompose.py
 
-Wraps bayes_spec Gaussian decomposition (an optional dependency) for OH and
+Wraps bayes_spec (Wenger, T. V. 2024, JOSS, 9, 7201, doi:10.21105/joss.07201) Gaussian decomposition (an optional dependency) for OH and
 other tracers. It loads a windowed spectrum and its noise, runs BIC model
 selection over 1..N clouds, and returns per-cloud posterior summaries.
 

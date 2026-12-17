@@ -45,12 +45,19 @@ cfg = ProjectConfig(
     simple_flagging={},                        # recommended RFI cleaning
 )
 
-calibrate.reduce_sessions(cfg, workers=8)      # 1. calibrate and clean every session
+calibrate.reduce_sessions(cfg, workers=8)      # 1. calibrate and clean every session (8 in parallel)
 for window in cfg.windows:                     # 2. average the sessions per position
     for name in cfg.positions:
         products.save_prebaseline(cfg, combine.combine_position(cfg, name, window))
 products.postbaseline_all(cfg)                 # 3. fit baselines, write final spectra
 ```
+
+**Parallel processing:** `workers=8` reduces 8 sessions at once, one
+process per session. Each worker needs about 1-2 GB of RAM, so set
+`workers` from your memory and CPU count (`workers=1` runs serially; workers
+use `fork`, so on Windows use `workers=1`).
+Sessions already reduced are skipped, so an interrupted run can simply be
+restarted.
 
 The final spectra are in `data/Reduced/postbaseline/`, one CSV per position,
 line and polarization, in antenna temperature (K) against LSRK velocity

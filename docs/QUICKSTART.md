@@ -17,9 +17,9 @@ flowchart TD
         s1["calibrate.reduce_sessions(cfg, workers=8)<br/>fold, flag, Tsys-weighted time average"]
         mode{"flagging mode"}
         s1 --> mode
-        mode -- "cfg.simple_flagging={}<br/>(standard for new projects)" --> sp["SumThreshold + kurtosis on the raw records,<br/>interpolated in memory;<br/>session kurtosis, comb spans filled"]
+        mode -- "cfg.rfi_clean={}<br/>(standard for new projects)" --> sp["SumThreshold + kurtosis on the raw records,<br/>interpolated in memory;<br/>session kurtosis, comb spans filled"]
         sp --> cache
-        sp -. "optional pass 2" .-> scat["simple.build_carrier_catalogue<br/>→ simple_carrier_catalogue.csv<br/>rerun with session_kurtosis catalogue="]
+        sp -. "optional pass 2" .-> scat["rfi_clean.build_carrier_catalogue<br/>→ simple_carrier_catalogue.csv<br/>rerun with session_kurtosis catalogue="]
         scat -.-> cache
         mode -- "neither (legacy; existing projects)" --> cache
         mode -- "cfg.staged_flagging=True" --> p1["Pass 1: reduce every session"]
@@ -107,8 +107,8 @@ cd ~/myproject
 $P -m reduction.run                           # stages 1-3; already-cached sessions are skipped
 ```
 
-**New project: use the standard (simple) flagging.** Put `simple_flagging={}` in the `ProjectConfig`
-(GUIDE "Simple flagging (GBTIDL-style): the standard"); a config without it runs the legacy path. Stage 1
+**New project: use the standard RFI cleaning.** Put `rfi_clean={}` in the `ProjectConfig`
+(GUIDE "RFI cleaning (GBTIDL-style): the standard"); a config without it runs the legacy path. Stage 1
 for all sessions, 8 in parallel:
 
 ```bash

@@ -35,7 +35,8 @@ Usage::
 The class docstring lists every field, required and optional.
 """
 
-from dataclasses import dataclass
+import warnings
+from dataclasses import InitVar, dataclass
 from pathlib import Path
 from typing import Callable
 
@@ -43,6 +44,16 @@ import numpy as np
 
 # Speed of light [km/s] (same value as staged_flagging.C_KMS).
 C_KMS = 299792.458
+
+
+class _NotGiven:
+    """Default of a deprecated field: tells "not passed" from None."""
+
+    def __repr__(self):
+        return "<not given>"
+
+
+_NOT_GIVEN = _NotGiven()
 
 
 @dataclass(frozen=True)
@@ -190,13 +201,13 @@ class ProjectConfig:
     # global_carriers_hz), and writes a ``*.topo.npy`` sidecar next to each
     # pickle for the later passes (stage 5, apply_recurring_carriers).
     staged_flagging: bool = False
-    # Simple stage-1 cleaning (ohreduce.simple; port of the GBTIDL
+    # Stage-1 RFI cleaning (ohreduce.flagging.rfi_clean; port of the GBTIDL
     # reduceM33.pro):
     # None = off (default).  A dict switches it on, e.g. {} for the defaults
     # {"sumthreshold": {...}, "kurtosis": {...}, "tsys_max": 30.0}; a cleaner
     # set to None is skipped.  Bad channels are interpolated, not masked.
     # Takes precedence over staged_flagging; cannot be combined with it.
-    simple_flagging: dict = None
+    rfi_clean: dict = None
     # Optional keyword overrides: {"stage2": {...}, "stage4": {...}}.
     # "moments": {...} turns on the higher-moment diagnostic
     # (staged_flagging.waterfall_moment_flags): channels are reported in
@@ -250,14 +261,25 @@ class ProjectConfig:
     # postbaseline_qa.csv is written in every format.  Readers try this
     # format first, then the others, so older CSV products stay readable.
     product_format: str = "pickle"
+    # Deprecated name of rfi_clean (up to 1.1.0): still accepted, with a
+    # warning, and stored as rfi_clean.  Read cfg.rfi_clean, not this.
+    simple_flagging: InitVar[object] = _NOT_GIVEN
 
-    def __post_init__(self):
+    def __post_init__(self, simple_flagging):
         """Coerce the path fields to Path and validate the configuration.
 
         Raises ValueError when ``sdfits_dir`` does not exist, when a window
         names a line with no ``restfreqs`` entry, or when ``protect_kms`` is
         not strictly inside ``analysis_kms`` (vlo < vhi is also required).
         """
+        if simple_flagging is not _NOT_GIVEN:
+            warnings.warn(
+                "simple_flagging was renamed rfi_clean; the old name will be "
+                "removed in 2.0",
+                FutureWarning,
+                stacklevel=3,
+            )
+            object.__setattr__(self, "rfi_clean", simple_flagging)
         # The dataclass is frozen, so the Path coercion has to go through
         # object.__setattr__; it lets callers pass plain strings.
         object.__setattr__(self, "sdfits_dir", Path(self.sdfits_dir))
@@ -275,16 +297,14 @@ class ProjectConfig:
                 f"product_format must be one of {PRODUCT_FORMATS}, "
                 f"got {self.product_format!r}"
             )
-        # The simple and staged stage-1 paths are alternatives.
-        if self.simple_flagging is not None and self.staged_flagging:
-            raise ValueError(
-                "simple_flagging and staged_flagging cannot both be on"
-            )
-        # Unknown simple_flagging keys fail here, not mid-reduction.
-        if self.simple_flagging is not None:
-            from .simple import merged_params
+        # The rfi_clean and staged stage-1 paths are alternatives.
+        if self.rfi_clean is not None and self.staged_flagging:
+            raise ValueError("rfi_clean and staged_flagging cannot both be on")
+        # Unknown rfi_clean keys fail here, not mid-reduction.
+        if self.rfi_clean is not None:
+            from .flagging.rfi_clean import merged_params
 
-            merged_params(self.simple_flagging)
+            merged_params(self.rfi_clean)
         # Fail early on a wrong data path rather than deep inside a reduction.
         if not self.sdfits_dir.is_dir():
             raise ValueError(f"sdfits_dir does not exist: {self.sdfits_dir}")

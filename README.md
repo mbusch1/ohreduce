@@ -40,10 +40,10 @@ Optional extras (`pip install -e ".[bayes,analysis,plot,fast,test]"`):
 | `bayes` | bayes_spec >=1.9 | Gaussian decomposition |
 | `analysis` | astropy-healpix | continuum temperature from the Haslam map (column densities) |
 | `plot` | matplotlib | diagnostic plots |
-| `fast` | numba, bottleneck | faster simple RFI cleaning |
+| `fast` | numba, bottleneck | faster RFI cleaning |
 | `test` | pytest >=7 | running the tests |
 
-The simple RFI cleaning uses `numba` and `bottleneck` when they are
+The RFI cleaning uses `numba` and `bottleneck` when they are
 installed and runs much faster (same flags).
 
 Quick start
@@ -63,7 +63,7 @@ cfg = ProjectConfig(
     pol_name={0: "YY", 1: "XX"},
     object_to_name=lambda obj: obj.strip(),    # SDFITS OBJECT -> position name
     positions=["SRC1", "SRC2"],
-    simple_flagging={},                        # recommended RFI cleaning
+    rfi_clean={},                              # recommended RFI cleaning
 )
 
 calibrate.reduce_sessions(cfg, workers=8)      # 1. calibrate and clean every session (8 in parallel)
@@ -119,8 +119,8 @@ decompositions, bayes_spec
 ([Wenger 2024, JOSS, 9, 7201](https://doi.org/10.21105/joss.07201)).
 [CITATION.cff](CITATION.cff) holds the same citation in machine-readable form.
 
-The running-kurtosis RFI cleaner in `ohreduce/simple.py` is adapted from
-Toney Minter's GBTIDL routine `FSKURTOSISFLAG`
+The running-kurtosis RFI cleaner in `ohreduce/flagging/kurtosis.py` is
+adapted from Toney Minter's GBTIDL routine `FSKURTOSISFLAG`
 ([GBT Memo 318](https://library.nrao.edu/public/memos/gbt/GBT_318.pdf));
 please cite the memo if you use it.
 

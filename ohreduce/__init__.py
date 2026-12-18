@@ -16,6 +16,8 @@ Modules, in pipeline order:
   calibrate        stage 1: per-session RFI flagging + Tsys-weighted time
                    average, cached as one pickle per (session, position,
                    IF, pol)
+  flagging/        sumthreshold, kurtosis, rfi_clean: the standard RFI cleaning
+                   of the raw records (cfg.rfi_clean)
   staged_flagging  the opt-in staged RFI flagger used by calibrate
   combine          stage 2: combine sessions / duplicate IFs / pols per
                    position

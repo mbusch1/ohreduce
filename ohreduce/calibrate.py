@@ -360,7 +360,7 @@ STAGE1_FIELDS = (
     "staged_flagging",
     "staged_params",
     "global_carriers_hz",
-    "simple_flagging",
+    "rfi_clean",
 )
 
 
@@ -384,6 +384,9 @@ def _check_fingerprint(cfg, session):
     if not fp.exists():
         return True
     old = json.loads(fp.read_text())["config"]
+    # rfi_clean was called simple_flagging up to 1.1.0.
+    if "simple_flagging" in old:
+        old["rfi_clean"] = old.pop("simple_flagging")
     new = _stage1_config(cfg)
     changed = sorted(
         k for k in set(old) | set(new) if old.get(k) != new.get(k)
@@ -1423,13 +1426,13 @@ def reduce_session(
             _write_fingerprint(cfg, session)
         return flag_rows
 
-    # ---------------- simple path (ohreduce.simple) ----------------
+    # ---------------- rfi_clean path (ohreduce.flagging) ----------------
     # SumThreshold + running kurtosis on the raw records in memory, replaced
     # by interpolation; Tsys cut per scan; then getfs/timeaverage as below.
-    if getattr(cfg, "simple_flagging", None) is not None:
-        from . import simple as _simple
+    if getattr(cfg, "rfi_clean", None) is not None:
+        from .flagging import rfi_clean as _rfi_clean
 
-        flag_rows = _simple.reduce_todo(
+        flag_rows = _rfi_clean.reduce_todo(
             cfg, sdf, session, todo, fdnum, verbose
         )
         if flag_rows:
@@ -1962,7 +1965,7 @@ def reduce_sessions(
     each runs in its own process (``fork``: the config, including callables
     such as ``object_to_name``, is inherited, not pickled).  Memory, not
     cores, sets the useful ``workers``: about 1-1.5 GB each for a ~1 GB raw
-    session (the simple mode's cleaned pages are private copies).  Returns
+    session (rfi_clean's cleaned pages are private copies).  Returns
     ``{session path: None or error message}``; a failed session does not
     stop the others.
     """

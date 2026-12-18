@@ -18,7 +18,7 @@ Contents:
 1. [Install](#install)
 2. [How it works in one minute](#how-it-works-in-one-minute)
 3. [Reduce a project: the full recipe](#reduce-a-project-the-full-recipe)
-4. [Simple flagging (GBTIDL-style): the standard](#simple-flagging-gbtidl-style-the-standard)
+4. [RFI cleaning (GBTIDL-style): the standard](#rfi-cleaning-gbtidl-style-the-standard)
 5. [Staged flagging (two-pass)](#staged-flagging-two-pass)
 6. [Look at the results](#look-at-the-results)
 7. [Science analysis](#science-analysis)
@@ -87,11 +87,11 @@ Two rules hold everywhere:
 
 Three flagging paths exist for stage 1:
 
-- **Simple (the standard for new projects)**, `cfg.simple_flagging={}`: the
+- **RFI cleaning (the standard for new projects)**, `cfg.rfi_clean={}`: the
   GBTIDL reference reduction ported to dysh. SumThreshold and running
   kurtosis clean the raw records in memory and bad channels are
   interpolated, not masked; see
-  [Simple flagging](#simple-flagging-gbtidl-style-the-standard).
+  [RFI cleaning](#rfi-cleaning-gbtidl-style-the-standard).
 - **Staged**, `cfg.staged_flagging=True`: several stages on the topocentric
   axis, used by EosMolecularCloud and AGBT24B_320; see
   [Staged flagging](#staged-flagging-two-pass).
@@ -103,8 +103,8 @@ Three flagging paths exist for stage 1:
 
 Save as e.g. `reduction/run.py` in your project and run
 `python -m reduction.run` from the project directory. This is the
-AGBT19A_484 configuration with the standard (simple) flagging added;
-AGBT19A_484 itself runs the legacy path, so leave out `simple_flagging` to
+AGBT19A_484 configuration with the standard RFI cleaning added;
+AGBT19A_484 itself runs the legacy path, so leave out `rfi_clean` to
 reproduce its products.
 
 ```python
@@ -137,7 +137,7 @@ cfg = ProjectConfig(
     object_to_name=object_to_name,
     positions=["108+1", "108+2", "108+4", "108+5",
                "118+3", "128+3", "138+3", "148+3", "158+3"],
-    simple_flagging={},                      # standard flagging, all defaults
+    rfi_clean={},                            # standard flagging, all defaults
 )
 
 # Stage 1: every session, 8 at a time; already-cached sessions are skipped.
@@ -231,14 +231,15 @@ the stack of the others and removes the worst outlier (|z| > 3.5) before
 re-testing, since one RFI-hit IF would otherwise pull every "rest" stack.
 
 
-## Simple flagging (GBTIDL-style): the standard
+## RFI cleaning (GBTIDL-style): the standard
 
 **Use this for new projects** (decided 2026-12-12 after the AGBT25A_129
 comparison below). It is not the code default: a config without
-`simple_flagging` or `staged_flagging` still runs the legacy path, so existing
-projects reproduce their products. Set `simple_flagging={}` in the config.
+`rfi_clean` or `staged_flagging` still runs the legacy path, so existing
+projects reproduce their products. Set `rfi_clean={}` in the config.
 
-`cfg.simple_flagging` (`ohreduce/simple.py`) is the dysh port of the GBTIDL
+`cfg.rfi_clean` (`ohreduce/flagging/`: `rfi_clean.py` runs
+`sumthreshold.py` and `kurtosis.py` on the data) is the dysh port of the GBTIDL
 reference reduction (`reduceM33.pro`, `sumthreshold.pro`, `kurtclean.pro`). Per session, before calibration, the raw records are
 cleaned in memory (the SDFITS on disk is never changed) and bad channels are
 **interpolated**, not masked:
@@ -263,18 +264,18 @@ sidecar holds the fraction of records interpolated per channel (interpolated
 channels carry no noise).
 
 ```python
-cfg = dataclasses.replace(cfg, simple_flagging={})          # all defaults
+cfg = dataclasses.replace(cfg, rfi_clean={})          # all defaults
 # e.g. {"kurtosis": None} switches a cleaner off; {"tsys_max": 40.0}
 calibrate.reduce_sessions(cfg, workers=8)                   # stage 1, in parallel
-from ohreduce import simple
-simple.write_source_pickle(cfg, "M31-5", "IF1_OH")
+from ohreduce.flagging import rfi_clean
+rfi_clean.write_source_pickle(cfg, "M31-5", "IF1_OH")
 # -> {reduced_dir}/simple/M31-5_IF1_OH.pkl: {"meta", "sessions": {"s01": {"YY",
 #    "XX", "II"}, ...}, "total": {"YY", "XX", "II"}}, plain numpy (no dysh objects)
 ```
 
 Optional second pass (cross-session carrier catalogue). Pass 1 writes every
 session's unprotected session-kurtosis hits to `{session}_carrier_hits.csv`.
-`simple.build_carrier_catalogue` keeps the topocentric CHANNELS hit in >= 2
+`rfi_clean.build_carrier_catalogue` keeps the topocentric CHANNELS hit in >= 2
 sessions whose VFRAME differs by >= 1 km/s (a line fixed in the source frame
 moves 5.6 kHz per km/s at 1667 MHz, a carrier does not). Pass 2 interpolates
 those channels in every session and masks a catalogue comb inside a line
@@ -282,8 +283,8 @@ window wherever that session shows any of it:
 
 ```python
 calibrate.reduce_sessions(cfg, workers=8)                          # pass 1
-cat = simple.build_carrier_catalogue(cfg)                          # -> simple_carrier_catalogue.csv
-cfg2 = dataclasses.replace(cfg, simple_flagging={"session_kurtosis": {
+cat = rfi_clean.build_carrier_catalogue(cfg)                       # -> simple_carrier_catalogue.csv
+cfg2 = dataclasses.replace(cfg, rfi_clean={"session_kurtosis": {
     "catalogue": tuple(zip(cat.center_hz, cat.halfwidth_hz))}})
 calibrate.reduce_sessions(cfg2, workers=8, overwrite=True)        # pass 2
 ```
@@ -294,12 +295,12 @@ W against the GBTIDL reduction, two passes, session s25 left out of M31-3
 (`exclude_sessions=(("s25", "M31-3"),)`: its dense carrier comb inside the line
 window is seen in no other session, so neither pass can remove it):
 
-| | simple | staged |
+| | rfi_clean | staged |
 |---|---|---|
 | OH1667 W correlation / summed ratio | 0.893 / 1.029 | 0.919 / 1.014 |
 | OH1665 W correlation / summed ratio | 0.451 / 0.995 | 0.418 / 0.941 |
 
-Simple minus staged is a median 0.7 sigma (OH1667) and 1.2 sigma (OH1665) of
+`rfi_clean` minus staged is a median 0.7 sigma (OH1667) and 1.2 sigma (OH1665) of
 the classical W error; M31-6, M31-10 and M31-14 differ by 3-4 sigma through
 the baseline fit, not the flagging. No pointing has a blank channel in its
 integration window.
@@ -616,7 +617,7 @@ so it cannot key an lru_cache.
 | exclude_sessions | tuple | () | `(("s25", "M31-3"), ...)`: (session, position) pairs that `combine.load_cache` skips (all IFs and pols), so they are left out of every combine. Stage 1 still caches them. |
 | rfi_topo_hz | tuple | () | `((center_hz, halfwidth_hz[, sessions]), ...)` fixed topocentric carriers, NaN-masked (with +-throw fold ghosts) in each session average before the frame change. `sessions` must be a collection, not a bare string. |
 | staged_flagging | bool | False | Use the staged flagger (calibrate._reduce_staged) instead of the legacy stage-1 path; also writes `*.topo.npy` sidecars. |
-| simple_flagging | dict or None | None | The standard flagging for new projects: `{}` = all defaults, or overrides per stage (`sumthreshold`, `kurtosis`, `session_kurtosis`, `tsys_max`; see `simple.SIMPLE_DEFAULTS`). Not with `staged_flagging`. None = legacy path. |
+| rfi_clean | dict or None | None | The standard flagging for new projects: `{}` = all defaults, or overrides per stage (`sumthreshold`, `kurtosis`, `session_kurtosis`, `tsys_max`; see `flagging.rfi_clean.RFI_CLEAN_DEFAULTS`). Not with `staged_flagging`. None = legacy path. |
 | staged_params | dict or None | None | Per-stage kwargs: "stage2", "stage2b", "moments" (opt-in, + "excise"), "scan_quality" (opt-in), "stage4", "stage6", "stage6_guard", "prefold" (opt-in). |
 | global_carriers_hz | tuple | () | Stage-6 catalogue `((center_hz, halfwidth_hz), ...)` from build_global_catalogue, re-tested per session in a second pass (needs overwrite=True). |
 | product_format | str | "pickle" | Stage-3 file format: "pickle" (one `{name}.pkl` per position), "fits" (one `{name}.fits` per position) or "csv" (per-line CSVs, the format before 2026-12-17). Readers fall back to the other formats. |
@@ -1688,6 +1689,14 @@ the (chain, draw) dims with `fn` (e.g. median or std), giving a per-cloud array.
 
 
 ## Changelog
+
+### Unreleased
+
+- `ohreduce.simple` is split into the package `ohreduce.flagging`
+  (`sumthreshold`, `kurtosis`, `rfi_clean`) and the setting `simple_flagging`
+  is renamed `rfi_clean`. The old names work until 2.0, with a warning.
+  Results and output file names are unchanged; the source pickle's
+  `meta["simple_flagging"]` is now `meta["rfi_clean"]`.
 
 ### 1.1.0 (2026-12-18)
 

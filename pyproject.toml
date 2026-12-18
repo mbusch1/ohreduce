@@ -21,6 +21,7 @@ dependencies = [
 bayes = ["bayes_spec>=1.9"]
 analysis = ["astropy-healpix"]
 plot = ["matplotlib"]
+fast = ["numba", "bottleneck"]
 test = ["pytest>=7"]
 
 [tool.setuptools.packages.find]

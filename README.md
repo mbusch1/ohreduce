@@ -33,17 +33,18 @@ Requires Python 3.11 or later. `pip` installs the required packages:
 | astropy | >=5.3 | units, coordinates, FITS |
 | pandas | >=2.0 | tables and CSV products |
 
-Optional extras (`pip install -e ".[bayes,analysis,plot,test]"`):
+Optional extras (`pip install -e ".[bayes,analysis,plot,fast,test]"`):
 
 | Extra | Package | Used for |
 |---|---|---|
 | `bayes` | bayes_spec >=1.9 | Gaussian decomposition |
 | `analysis` | astropy-healpix | continuum temperature from the Haslam map (column densities) |
 | `plot` | matplotlib | diagnostic plots |
+| `fast` | numba, bottleneck | faster simple RFI cleaning |
 | `test` | pytest >=7 | running the tests |
 
-If `numba` and `bottleneck` are installed, the simple RFI cleaning uses
-them and runs much faster (same results).
+The simple RFI cleaning uses `numba` and `bottleneck` when they are
+installed and runs much faster (same flags).
 
 Quick start
 -----------

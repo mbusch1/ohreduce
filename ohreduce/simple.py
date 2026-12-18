@@ -249,13 +249,8 @@ def st_residual(data, mask, bgwidth=None):
     return r
 
 
-def st_pass(r, mask, chi1, maxm, rho, axis):
-    """One SumThreshold pass along ``axis`` (1 = frequency, 0 = time).
-
-    For M = 1, 2, 4, ... <= maxm (and < the axis length) a window is hit when
-    the |mean of its unflagged finite samples| exceeds chi1 / rho**log2(M);
-    every sample of a hit window is flagged.  Samples flagged at smaller M
-    are left out of the sums at larger M."""
+def _st_pass_np(r, mask, chi1, maxm, rho, axis):
+    """numpy version of :func:`st_pass` (whole-array running sums)."""
     out = mask.copy()
     fin = np.isfinite(r)
     val0 = np.where(fin, r, 0.0)
@@ -285,6 +280,75 @@ def st_pass(r, mask, chi1, maxm, rho, axis):
             hc = np.pad(np.cumsum(hit, axis=axis), pad)
             cnt = np.take(hc, hi + 1, axis) - np.take(hc, lo, axis)
             out |= cnt > 0.5
+        m *= 2
+    return out
+
+
+def _st_freq_loop(r, fin, out, chi, m):
+    """One window length ``m`` of :func:`st_pass` along frequency; flags
+    ``out`` in place.  Compiled by numba."""
+    nt, n = r.shape
+    cs = np.zeros(n + 1)
+    cc = np.zeros(n + 1)
+    for t in range(nt):
+        # Running sums of the samples not flagged at a smaller m.
+        for i in range(n):
+            good = fin[t, i] and not out[t, i]
+            cs[i + 1] = cs[i] + (r[t, i] if good else 0.0)
+            cc[i + 1] = cc[i] + (1.0 if good else 0.0)
+        done = 0  # channels below this are already flagged by a hit window
+        for j in range(n - m + 1):
+            c = cc[j + m] - cc[j]
+            if c > 0.5 and abs(cs[j + m] - cs[j]) > chi * c:
+                for i in range(max(j, done), j + m):
+                    out[t, i] = True
+                done = j + m
+
+
+def _st_time_loop(r, fin, out, chi, m):
+    """One window length ``m`` of :func:`st_pass` along time; flags ``out``
+    in place.  Channels are the inner loop (the fast axis in memory).
+    Compiled by numba."""
+    n, nc = r.shape
+    cs = np.zeros((n + 1, nc))
+    cc = np.zeros((n + 1, nc))
+    for t in range(n):
+        for i in range(nc):
+            good = fin[t, i] and not out[t, i]
+            cs[t + 1, i] = cs[t, i] + (r[t, i] if good else 0.0)
+            cc[t + 1, i] = cc[t, i] + (1.0 if good else 0.0)
+    for j in range(n - m + 1):
+        for i in range(nc):
+            c = cc[j + m, i] - cc[j, i]
+            if c > 0.5 and abs(cs[j + m, i] - cs[j, i]) > chi * c:
+                for t in range(j, j + m):
+                    out[t, i] = True
+
+
+if _numba is not None:
+    _st_freq_loop = _numba.njit(cache=True)(_st_freq_loop)
+    _st_time_loop = _numba.njit(cache=True)(_st_time_loop)
+
+
+def st_pass(r, mask, chi1, maxm, rho, axis):
+    """One SumThreshold pass along ``axis`` (1 = frequency, 0 = time).
+
+    For M = 1, 2, 4, ... <= maxm (and < the axis length) a window is hit when
+    the |mean of its unflagged finite samples| exceeds chi1 / rho**log2(M);
+    every sample of a hit window is flagged.  Samples flagged at smaller M
+    are left out of the sums at larger M.
+
+    Compiled with numba when it is installed, else numpy; the masks are
+    identical."""
+    if _numba is None:
+        return _st_pass_np(r, mask, chi1, maxm, rho, axis)
+    r = np.ascontiguousarray(r, dtype=float)
+    out = np.array(mask, dtype=bool, order="C")
+    fin = np.isfinite(r)
+    one_length = _st_freq_loop if axis == 1 else _st_time_loop
+    m = 1
+    while m <= maxm and m < r.shape[axis]:
+        one_length(r, fin, out, float(chi1 / rho ** np.log2(m)), m)
         m *= 2
     return out
 
@@ -358,38 +422,95 @@ def _running_kurtosis_np(x, kw):
     return k
 
 
-def _running_kurtosis_loop(x, kw):
-    """Plain-loop version of :func:`running_kurtosis`, compiled by numba."""
+def _merge_moments(na, a1, a2, a3, a4, nb, b1, b2, b3, b4):
+    """Mean and central-moment sums (orders 2-4) of the union of two disjoint
+    samples A and B from those of each (Pebay 2008, SAND2008-6212).  Compiled
+    by numba."""
+    n = na + nb
+    d = b1 - a1
+    dn = d / n
+    t = d * dn * na * nb
+    m1 = a1 + dn * nb
+    m2 = a2 + b2 + t
+    m3 = a3 + b3 + t * dn * (na - nb) + 3.0 * dn * (na * b2 - nb * a2)
+    m4 = (
+        a4
+        + b4
+        + t * dn * dn * (na * na - na * nb + nb * nb)
+        + 6.0 * dn * dn * (na * na * b2 + nb * nb * a2)
+        + 4.0 * dn * (na * b3 - nb * a3)
+    )
+    return m1, m2, m3, m4
+
+
+def _running_kurtosis_blocks(x, kw):
+    """Block-merging version of :func:`running_kurtosis`, compiled by numba.
+
+    The channels are cut into blocks one window (m = 2*kw+1) long.  Any
+    window is the tail of one block plus the head of the next, so its moments
+    come from a single merge of the two partial blocks: the cost per channel
+    does not depend on ``kw``.  Nothing is ever subtracted from a running
+    total, so a very strong spike does not spoil the precision of the windows
+    after it (plain cumulative sums do)."""
     n = x.size
     m = 2 * kw + 1
     k = np.zeros(n)
-    for j in range(kw, n - kw):
-        s = 0.0
-        bad = False
-        for i in range(j - kw, j + kw + 1):
-            v = x[i]
-            if not np.isfinite(v):
-                bad = True
-                break
-            s += v
-        if bad:
-            continue
-        mu = s / m
-        m2 = 0.0
-        m4 = 0.0
-        for i in range(j - kw, j + kw + 1):
-            d = x[i] - mu
-            d2 = d * d
-            m2 += d2
-            m4 += d2 * d2
-        var = m2 / (m - 1.0)
-        if var > 0:
-            k[j] = m4 / (m * var * var) - 3.0
+    tail = np.zeros((m, 4))  # moments of block channels i..m-1
+    tail_bad = np.zeros(m, np.bool_)  # ... which hold a non-finite value
+    for start in range(0, n - m + 1, m):
+        # Tails of this block, grown leftwards from its last channel.
+        for i in range(m - 1, -1, -1):
+            v = x[start + i]
+            bad = not np.isfinite(v)
+            if bad:
+                v = 0.0
+            if i == m - 1:
+                tail[i, 0] = v
+                tail[i, 1:] = 0.0
+                tail_bad[i] = bad
+                continue
+            p = tail[i + 1]
+            tail[i, 0], tail[i, 1], tail[i, 2], tail[i, 3] = _merge_moments(
+                float(m - 1 - i),
+                p[0],
+                p[1],
+                p[2],
+                p[3],
+                1.0,
+                v,
+                0.0,
+                0.0,
+                0.0,
+            )
+            tail_bad[i] = bad or tail_bad[i + 1]
+        # Windows starting at block channel j: tail j + j channels of the
+        # next block (its head h1..h4, grown rightwards).
+        h1 = h2 = h3 = h4 = 0.0
+        for j in range(min(m, n - m + 1 - start)):
+            if j > 0:
+                v = x[start + m + j - 1]
+                if not np.isfinite(v):
+                    break  # in every later window of this block too
+                h1, h2, h3, h4 = _merge_moments(
+                    float(j - 1), h1, h2, h3, h4, 1.0, v, 0.0, 0.0, 0.0
+                )
+            if tail_bad[j]:
+                continue
+            p = tail[j]
+            _, m2, _, m4 = _merge_moments(
+                float(m - j), p[0], p[1], p[2], p[3], float(j), h1, h2, h3, h4
+            )
+            var = m2 / (m - 1.0)
+            if var > 0:
+                k[start + j + kw] = m4 / (m * var * var) - 3.0
     return k
 
 
 if _numba is not None:
-    _running_kurtosis_loop = _numba.njit(cache=True)(_running_kurtosis_loop)
+    _merge_moments = _numba.njit(cache=True)(_merge_moments)
+    _running_kurtosis_blocks = _numba.njit(cache=True)(
+        _running_kurtosis_blocks
+    )
 
 
 def running_kurtosis(x, kw):
@@ -397,13 +518,13 @@ def running_kurtosis(x, kw):
     the sample variance) of the 2*kw+1 channels centred on each channel; 0 at
     the edges, for windows holding a NaN, and for flat windows.
 
-    The moments are computed about each window's own mean.  Compiled with
-    numba when it is installed (~30x faster), else numpy."""
+    The moments are central, about each window's own mean.  Compiled with
+    numba when it is installed, else numpy; the two agree to rounding."""
     x = np.ascontiguousarray(x, dtype=float)
     if x.size < 2 * kw + 2 or np.isfinite(x).sum() < 2 * kw + 1:
         return np.zeros(x.size)
     if _numba is not None:
-        return _running_kurtosis_loop(x, int(kw))
+        return _running_kurtosis_blocks(x, int(kw))
     return _running_kurtosis_np(x, kw)
 
 

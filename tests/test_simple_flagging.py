@@ -719,3 +719,119 @@ def test_fill_runs_linear_bridges_comb_and_keeps_broad_line():
     )
     simple.fill_runs_linear(sp, np.r_[np.ones(5, bool), np.zeros(20, bool)])
     assert np.allclose(np.ma.getdata(sp._data)[:5], 1.0)
+
+
+# ----------------------------------- compiled versions against the numpy ones
+
+
+def _window_kurtosis(x, kw):
+    """Direct computation, one window at a time, about the window's mean."""
+    k = np.zeros(x.size)
+    for i in range(kw, x.size - kw):
+        w = x[i - kw : i + kw + 1]
+        if np.isfinite(w).all() and np.ptp(w) > 0:
+            d = w - w.mean()
+            k[i] = np.mean(d**4) / np.var(w, ddof=1) ** 2 - 3
+    return k
+
+
+@pytest.mark.parametrize("axis, maxm", [(1, 64), (0, 32)])
+def test_st_pass_compiled_matches_numpy(axis, maxm):
+    pytest.importorskip("numba")
+    rng = np.random.default_rng(5)
+    n_new = 0
+    for _ in range(30):
+        shape = (int(rng.integers(1, 45)), int(rng.integers(1, 700)))
+        r = rng.standard_t(3, shape)  # heavy tails: hits at every length
+        r[rng.random(shape) < 0.02] = np.nan
+        r[rng.random(shape) < 0.001] = np.inf
+        mask = rng.random(shape) < 0.05
+        before = r.copy(), mask.copy()
+        a = simple.st_pass(r, mask, 5.0, maxm, 1.5, axis)
+        b = simple._st_pass_np(r, mask, 5.0, maxm, 1.5, axis)
+        np.testing.assert_array_equal(a, b)
+        np.testing.assert_array_equal(r, before[0])  # inputs untouched
+        np.testing.assert_array_equal(mask, before[1])
+        n_new += int((a & ~mask).sum())
+    assert n_new > 1000
+
+
+def test_st_pass_accepts_non_contiguous_input():
+    rng = np.random.default_rng(6)
+    r = rng.standard_t(3, (300, 40))
+    mask = rng.random(r.shape) < 0.05
+    for axis in (0, 1):
+        np.testing.assert_array_equal(
+            simple.st_pass(r.T, mask.T, 5.0, 16, 1.5, axis),
+            simple._st_pass_np(r.T, mask.T, 5.0, 16, 1.5, axis),
+        )
+
+
+@pytest.mark.parametrize("kw", [1, 5, 50])
+@pytest.mark.parametrize("extra", [2, 3, 50, 101, 102, 777])
+def test_running_kurtosis_matches_direct_at_every_channel(kw, extra):
+    """Sizes around whole numbers of blocks, with NaN and inf channels."""
+    rng = np.random.default_rng(extra)
+    x = 1e6 * (1 + 0.02 * rng.standard_normal(2 * kw + extra))
+    if extra > 100:
+        x[[extra // 3, extra // 3 + 1]] = np.nan
+        x[-3] = np.inf
+    np.testing.assert_allclose(
+        simple.running_kurtosis(x, kw),
+        _window_kurtosis(x, kw),
+        rtol=1e-8,
+        atol=1e-8,
+    )
+
+
+@pytest.mark.parametrize("spike", [1e3, 1e6, 1e9])
+def test_running_kurtosis_keeps_precision_after_a_strong_spike(spike):
+    """Windows without the spike must not feel it (cumulative sums do)."""
+    rng = np.random.default_rng(7)
+    x = 1 + 1e-3 * rng.standard_normal(3000)
+    clean = simple.running_kurtosis(x, 50)
+    y = x.copy()
+    y[1000] += spike
+    k = simple.running_kurtosis(y, 50)
+    away = np.abs(np.arange(x.size) - 1000) > 50
+    np.testing.assert_allclose(k[away], clean[away], rtol=1e-8, atol=1e-8)
+    assert np.all(k[950:1051] > 90)  # one spike in 101 channels: ~ m
+
+
+def test_running_kurtosis_is_zero_for_flat_windows():
+    x = np.full(500, 3.7e6)
+    assert np.all(simple.running_kurtosis(x, 50) == 0)
+
+
+def test_clean_block_same_with_and_without_numba(monkeypatch):
+    pytest.importorskip("numba")
+    data, intnum, sig, cal, expo = _scan()
+    data[:, 700] *= 1.5  # steady birdie
+    data[20:28, 1200:1230] *= 1.2  # burst
+    data[5, 300:303] = np.nan
+    freq = np.broadcast_to(
+        1.667e9 + 1e3 * np.arange(data.shape[1]), data.shape
+    )
+
+    def run():
+        d = data.copy()
+        out = simple.clean_block(
+            d,
+            intnum,
+            sig,
+            cal,
+            expo,
+            freq,
+            [(1.6675e9, 1.6678e9)],
+            simple.ST_DEFAULTS,
+            simple.KURT_DEFAULTS,
+        )
+        return d, out
+
+    d1, o1 = run()
+    monkeypatch.setattr(simple, "_numba", None)
+    d2, o2 = run()
+    assert o1["st"].any() and o1["kurt"].any()
+    np.testing.assert_array_equal(o1["st"], o2["st"])
+    np.testing.assert_array_equal(o1["kurt"], o2["kurt"])
+    np.testing.assert_array_equal(d1, d2)

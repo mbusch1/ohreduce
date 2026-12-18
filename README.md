@@ -116,6 +116,12 @@ the packages it builds on:
 [dysh](https://github.com/GreenBankObservatory/dysh) and, for Gaussian
 decompositions, bayes_spec
 ([Wenger 2024, JOSS, 9, 7201](https://doi.org/10.21105/joss.07201)).
+[CITATION.cff](CITATION.cff) holds the same citation in machine-readable form.
+
+The running-kurtosis RFI cleaner in `ohreduce/simple.py` is adapted from
+Toney Minter's GBTIDL routine `FSKURTOSISFLAG`
+([GBT Memo 318](https://library.nrao.edu/public/memos/gbt/GBT_318.pdf));
+please cite the memo if you use it.
 
 License
 -------
@@ -123,4 +129,7 @@ License
 Copyright 2026 Michael Busch. Written with the help of Claude Code.
 
 `ohreduce` is free software made available under the MIT License. For
-details see the [LICENSE](LICENSE) file.
+details see the [LICENSE](LICENSE) file. It depends on
+[dysh](https://github.com/GreenBankObservatory/dysh), which is installed
+separately and is licensed under the GNU GPL version 3; if you distribute
+the two together, the terms of the GPL apply to the combination.

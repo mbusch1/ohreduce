@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use ohreduce in published work, please cite it as below."
+type: software
+title: ohreduce
+abstract: "GBT frequency-switched OH reduction and analysis (dysh-based)"
+authors:
+  - family-names: Busch
+    given-names: "Michael P."
+version: 1.0.0
+date-released: "2026-11-24"
+license: MIT
+repository-code: "https://github.com/mbusch1/ohreduce"

@@ -24,6 +24,8 @@ switching state) are cleaned in memory by
    state.  Targets steady narrowband RFI.  Kurtosis is even in the
    deviations, so dips score exactly like peaks.  Inside the protected line
    ranges a channel is replaced only above ``kmax``.
+   Adapted from Minter's GBTIDL routine FSKURTOSISFLAG (in that memo), by
+   way of ``kurtclean.pro``.
 
 Bad channels are REPLACED by linear interpolation between the nearest good
 channels (as GBTIDL's REPLACE), not masked.  Interpolated channels carry no

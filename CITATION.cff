@@ -6,7 +6,7 @@ abstract: "GBT frequency-switched OH reduction and analysis (dysh-based)"
 authors:
   - family-names: Busch
     given-names: "Michael P."
-version: 1.1.0
+version: 1.2.0
 date-released: "2026-12-18"
 license: MIT
 repository-code: "https://github.com/mbusch1/ohreduce"

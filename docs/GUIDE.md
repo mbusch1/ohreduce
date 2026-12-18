@@ -1,6 +1,6 @@
 # ohreduce user guide
 
-The full guide to `ohreduce` 1.1.0. For a short introduction see the
+The full guide to `ohreduce` 1.2.0. For a short introduction see the
 [README](../README.md); for a flowchart of the stages see [QUICKSTART](QUICKSTART.md).
 
 `ohreduce` turns raw GBT SDFITS frequency-switched observations of the four
@@ -1690,7 +1690,7 @@ the (chain, draw) dims with `fn` (e.g. median or std), giving a per-cloud array.
 
 ## Changelog
 
-### Unreleased
+### 1.2.0 (2026-12-18)
 
 - `ohreduce.simple` is split into the package `ohreduce.flagging`
   (`sumthreshold`, `kurtosis`, `rfi_clean`) and the setting `simple_flagging`

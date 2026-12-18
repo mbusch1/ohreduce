@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ohreduce"
-version = "1.1.0"
+version = "1.2.0"
 description = "GBT frequency-switched OH reduction and analysis (dysh-based)"
 requires-python = ">=3.11"
 license = "MIT"

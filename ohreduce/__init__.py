@@ -32,7 +32,7 @@ Modules, in pipeline order:
                    diagnostic, known-artifact catalogue
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Re-export the two names most user scripts need, so they can write
 # ``from ohreduce import ProjectConfig, checked_average``.

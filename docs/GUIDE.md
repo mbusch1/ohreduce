@@ -71,7 +71,7 @@ python -c "import ohreduce; print(ohreduce.__version__)"
       |    robust low-order polynomial fitted OUTSIDE cfg.protect_kms, RFI flags,
       |    1 km/s smoothing
       v
-    {reduced_dir}/postbaseline/ {name}_{line}_{pol}.csv, ..._1kms.csv, postbaseline_qa.csv
+    {reduced_dir}/postbaseline/ {name}.pkl (cfg.product_format), postbaseline_qa.csv
       |  ANALYSIS  ohreduce.analysis.*  (reads via products.read_post)
       v
     distances, columns, ratios, terminal velocities, scale heights, Gaussian fits
@@ -373,6 +373,8 @@ from ohreduce import products
 
 v, t = products.read_post(cfg, "108+1", "OH1667")            # Stokes I, 1 km/s, K
 v_xx, t_xx = products.read_post(cfg, "108+1", "OH1667", pol="XX", kms1=False)
+tab = products.post_table(cfg, "108+1", "OH1667", kms1=False)  # all columns
+pos = products.load_position(cfg, "108+1")                  # every line and pol
 
 plt.plot(v, 1e3 * t)
 plt.axvspan(*cfg.protect_kms, color="0.9")
@@ -388,11 +390,15 @@ Product files (all under `cfg.reduced_dir`):
 |---|---|
 | `prebaseline/{name}_{line}_{pol}.csv` | `velocity_kms`, `Ta_K` (unbaselined), `freq_Hz`, `Ta_K_rfi_masked`, `rfi_mask`, `protected` |
 | `prebaseline/{name}_{line}_{pol}.fits` | the same spectrum as a dysh tabular FITS |
-| `postbaseline/{name}_{line}_{pol}.csv` | `velocity_kms` (ascending), `Ta_K_basesub`, `Ta_K_clean` (flagged = NaN), `baseline_K`, `rfi_mask` |
-| `postbaseline/{name}_{line}_{pol}_1kms.csv` | `velocity_kms`, `Ta_K_clean` (Gaussian-smoothed to 1 km/s) |
-| `postbaseline/postbaseline_qa.csv` | `name`, `line`, `pol`, `rms_native_mK`, `rms_1kms_mK`, `n_rfi_chan` |
+| `postbaseline/{name}.pkl` (`product_format="pickle"`, the default) | one dict per position: `meta` (rest frequencies, protect ranges, units, version) and `spectra[line][pol]` with `native` (`velocity_kms` ascending, `Ta_K_basesub`, `Ta_K_clean` (flagged = NaN), `baseline_K`, `rfi_mask`), `kms1` (`velocity_kms`, `Ta_K_clean`, Gaussian-smoothed to 1 km/s), `rms_native_mK`, `rms_1kms_mK`, `n_rfi_chan`; plain numpy arrays |
+| `postbaseline/{name}.fits` (`"fits"`) | the same content: one BINTABLE per line and pol, EXTNAME `LINE_POL` (native) and `LINE_POL_1KMS`; LINE, POL, RESTFREQ, PROTECT, RMSMK, NRFICHAN in each header |
+| `postbaseline/{name}_{line}_{pol}.csv`, `..._1kms.csv` (`"csv"`, the format before 2026-12-17) | the `native` and `kms1` columns above, one file each |
+| `postbaseline/postbaseline_qa.csv` (every format) | `name`, `line`, `pol`, `rms_native_mK`, `rms_1kms_mK`, `n_rfi_chan` |
 
-`pol` is `XX`, `YY` (from `cfg.pol_name`) or `II` (Stokes I).
+`pol` is `XX`, `YY` (from `cfg.pol_name`) or `II` (Stokes I). The readers
+(`read_post`, `post_table`, `load_position`) try `cfg.product_format` first and
+then the other formats, so products written in an older format stay readable.
+Open only pickles you wrote yourself: loading a pickle can run code.
 
 
 ## Science analysis
@@ -613,6 +619,7 @@ so it cannot key an lru_cache.
 | simple_flagging | dict or None | None | The standard flagging for new projects: `{}` = all defaults, or overrides per stage (`sumthreshold`, `kurtosis`, `session_kurtosis`, `tsys_max`; see `simple.SIMPLE_DEFAULTS`). Not with `staged_flagging`. None = legacy path. |
 | staged_params | dict or None | None | Per-stage kwargs: "stage2", "stage2b", "moments" (opt-in, + "excise"), "scan_quality" (opt-in), "stage4", "stage6", "stage6_guard", "prefold" (opt-in). |
 | global_carriers_hz | tuple | () | Stage-6 catalogue `((center_hz, halfwidth_hz), ...)` from build_global_catalogue, re-tested per session in a second pass (needs overwrite=True). |
+| product_format | str | "pickle" | Stage-3 file format: "pickle" (one `{name}.pkl` per position), "fits" (one `{name}.fits` per position) or "csv" (per-line CSVs, the format before 2026-12-17). Readers fall back to the other formats. |
 
 #### ProjectConfig.__post_init__(self)
 Coerces `sdfits_dir`/`reduced_dir` to Path (via `object.__setattr__`,
@@ -1323,8 +1330,9 @@ An uncatalogued pair never uses the fallback.
 This module writes and reads the on-disk products. save_prebaseline
 writes the combined spectra (FITS + CSV with the stage-2 mask).
 postbaseline_all baselines every prebaseline CSV into native and
-1 km/s products plus a QA table. read_post is the single reader that
-every analysis module uses.
+1 km/s products plus a QA table, in the format cfg.product_format names
+("pickle", "fits" or "csv"). read_post is the single reader that every
+analysis module uses; post_table and load_position return all columns.
 
 Product schema (under cfg.reduced_dir; pol = cfg.pol_name value, e.g.
 XX/YY, or II):
@@ -1337,12 +1345,16 @@ XX/YY, or II):
         Ta_K_rfi_masked  Ta_K with stage-2 flags set to NaN [K]
         rfi_mask         stage-2 flag, 0/1 (informative)
         protected        1 inside protect_kms of any line of the window
-    postbaseline/{name}_{line}_{pol}.csv    ascending, cropped to analysis_kms
-        velocity_kms, Ta_K_basesub [K], Ta_K_clean [K, flags NaN],
-        baseline_K [K], rfi_mask (0/1)
-    postbaseline/{name}_{line}_{pol}_1kms.csv
-        velocity_kms, Ta_K_clean        (1 km/s FWHM, 1 km/s grid)
-    postbaseline/postbaseline_qa.csv
+    postbaseline/{name}.pkl   (product_format "pickle", default) or
+    postbaseline/{name}.fits  ("fits"): every line and pol of a position,
+        native: velocity_kms (ascending, cropped to analysis_kms),
+                Ta_K_basesub [K], Ta_K_clean [K, flags NaN],
+                baseline_K [K], rfi_mask (0/1)
+        kms1:   velocity_kms, Ta_K_clean   (1 km/s FWHM, 1 km/s grid)
+        plus metadata (see load_position)
+    postbaseline/{name}_{line}_{pol}.csv, ..._1kms.csv   ("csv")
+        the native and kms1 columns, one file each
+    postbaseline/postbaseline_qa.csv  (every format)
         name, line, pol, rms_native_mK, rms_1kms_mK, n_rfi_chan
 
 #### save_prebaseline(cfg, result, protect_kms=None)
@@ -1374,11 +1386,22 @@ Gotchas:
   (1.0 km/s).
 
 #### read_post(cfg, name, line, pol="II", kms1=True)
-Returns (velocity_kms, Ta_K) from the postbaseline CSV: the `_1kms`
-product by default, or the native one with kms1=False. It reads
+Returns (velocity_kms, Ta_K) from the postbaseline product, in any format:
+the 1 km/s product by default, or the native one with kms1=False. It reads
 Ta_K_clean, falling back to Ta_K_basesub for old products. Called by
-analysis.columns, decompose, ratios, scaleheight and
-terminal.
+analysis.columns, decompose, ratios, scaleheight, terminal and stack.
+
+#### post_table(cfg, name, line, pol="II", kms1=True)
+One product as a DataFrame with all its columns. Tries cfg.product_format
+first, then the other formats; FileNotFoundError if none holds it.
+
+#### load_position(cfg, name, fmt=None)
+Every product of one position as `{"meta": ..., "spectra": {line: {pol:
+{"native": {...}, "kms1": {...}, "rms_native_mK", "rms_1kms_mK",
+"n_rfi_chan"}}}}`, plain numpy, from the pickle, the FITS file or the CSVs.
+
+#### post_path(cfg, name, fmt=None)
+Path of a position's `.pkl` or `.fits` file.
 
 ### ohreduce/fourier.py
 

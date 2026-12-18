@@ -42,7 +42,7 @@ flowchart TD
         s3["products.postbaseline_all(cfg)<br/>low-order fit OUTSIDE cfg.protect_kms,<br/>RFI flags, 1 km/s smoothing"]
     end
     pre --> s3
-    s3 --> post[("postbaseline/<br/>{name}_{line}_{pol}.csv, _1kms.csv,<br/>postbaseline_qa.csv")]
+    s3 --> post[("postbaseline/<br/>{name}.pkl (or .fits / per-line .csv),<br/>postbaseline_qa.csv")]
 
     post --> qa["QA before quoting any W<br/>diagnostics, fourier, artifacts"]
     qa -- "bad session or setting" --> s1

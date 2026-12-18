@@ -277,7 +277,7 @@ def test_postbaseline_all_uses_per_line_ranges(tmp_path):
             cfg.pre_dir / "p1_C156a_II.csv", index=False
         )
         products.postbaseline_all(cfg, verbose=False)
-        out = pd.read_csv(cfg.post_dir / "p1_C156a_II.csv")
+        out = products.post_table(cfg, "p1", "C156a", kms1=False)
         at = np.abs(out["velocity_kms"] - 150.0) < 0.3
         flagged[key] = out["rfi_mask"][at].to_numpy()
     assert flagged["default"].all()

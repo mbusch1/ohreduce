@@ -6,10 +6,11 @@ Usage::
 
     res = combine.combine_position(cfg, "108+1", "IF12_OH")
     products.save_prebaseline(cfg, res)        # prebaseline/*.fits, *.csv
-    products.postbaseline_all(cfg)             # stage 3: every prebaseline CSV
+    products.postbaseline_all(cfg)             # stage 3: one file per position
 
     v, t = products.read_post(cfg, "108+1", "OH1667")          # II, 1 km/s, K
     v, t = products.read_post(cfg, "108+1", "OH1667", pol="XX", kms1=False)
+    pos = products.load_position(cfg, "108+1")        # every line and pol
 
     import pandas as pd
     qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")    # rms per product
@@ -26,14 +27,24 @@ Products (all under ``cfg.reduced_dir``):
       rfi_mask         stage-2 flag (0/1), informative only
       protected        1 inside cfg.protect_kms of ANY line of the window
 
-  postbaseline/{name}_{line}_{pol}.csv   native resolution, ascending
-                                         velocity, cropped to analysis_kms:
+  postbaseline/ in the format ``cfg.product_format`` names:
+    "pickle" (default)  {name}.pkl, one per position (load_position)
+    "fits"              {name}.fits, one per position, one BINTABLE per
+                        line, pol and resolution (EXTNAME LINE_POL and
+                        LINE_POL_1KMS)
+    "csv"               {name}_{line}_{pol}.csv and ..._1kms.csv
+  each holding, per line and pol:
+    native resolution, ascending velocity, cropped to analysis_kms:
       velocity_kms, Ta_K_basesub (K), Ta_K_clean (K, flagged = NaN),
       baseline_K (K), rfi_mask (0/1)
-  postbaseline/{name}_{line}_{pol}_1kms.csv   smoothed/decimated:
+    smoothed/decimated to 1 km/s:
       velocity_kms, Ta_K_clean
-  postbaseline/postbaseline_qa.csv       one row per product:
+  postbaseline/postbaseline_qa.csv       every format; one row per product:
       name, line, pol, rms_native_mK, rms_1kms_mK, n_rfi_chan
+
+read_post, post_table and load_position read any of the three formats
+(cfg.product_format first).  Load only pickles you wrote yourself:
+opening a pickle can run code.
 
 pol is the cfg.pol_name value (e.g. XX, YY) or II for the pol average.
 
@@ -44,6 +55,7 @@ and ``reduction/surfdens.py`` (``_read_post``); arithmetic unchanged.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 
 import numpy as np
@@ -52,6 +64,21 @@ import astropy.units as u
 
 from . import baseline
 from .dysh_compat import with_restfreq
+
+#: Stage-3 product formats (``cfg.product_format``).
+PRODUCT_FORMATS = ("pickle", "fits", "csv")
+#: File suffix of the one-file-per-position formats.
+POST_SUFFIX = {"pickle": ".pkl", "fits": ".fits"}
+#: Version of the pickle / FITS layout written by postbaseline_all.
+FORMAT_VERSION = 1
+#: Units of the stage-3 columns.
+UNITS = {
+    "velocity_kms": "km/s",
+    "Ta_K_basesub": "K",
+    "Ta_K_clean": "K",
+    "baseline_K": "K",
+    "rfi_mask": "",
+}
 
 
 def save_prebaseline(cfg, result, protect_kms=None):
@@ -185,8 +212,10 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
             protect_of.setdefault(ln, cfg.protect_ranges(wname, ln))
             window_of.setdefault(ln, wname)
     csvs = sorted(c for line in lines for c in pre_dir.glob(f"*_{line}_*.csv"))
+    fmt = cfg.product_format
+    spectra = {}  # pickle / fits: {name: {line: {pol: record}}}
     qa = []
-    # Baseline each prebaseline CSV independently into one post CSV.
+    # Baseline each prebaseline CSV independently.
     for csv in csvs:
         df = pd.read_csv(csv)
         # Optional upstream mask, aligned to the CSV rows (finalize
@@ -221,35 +250,55 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
             order=win.get("baseline_order"),
             fit_kms=fit_kms,
         )
-        # Native-resolution product (same file name, post_dir).
-        out = pd.DataFrame(
-            {
-                "velocity_kms": res["v"],
-                "Ta_K_basesub": res["ysub"],
-                "Ta_K_clean": res["yclean"],
-                "baseline_K": res["baseline"],
-                "rfi_mask": res["mask"].astype(int),
-            }
-        )
-        out.to_csv(post_dir / csv.name, index=False)
-        # Smoothed/decimated product (target_kms grid, 1 km/s default).
-        pd.DataFrame(
-            {"velocity_kms": res["v1"], "Ta_K_clean": res["y1"]}
-        ).to_csv(post_dir / csv.name.replace(".csv", "_1kms.csv"), index=False)
-        # QA row; the name/line/pol split relies on line and pol carrying
-        # no underscores (the position name may).
+        # The name/line/pol split relies on line and pol carrying no
+        # underscores (the position name may).
         stem = csv.stem  # e.g. 108+1_OH1667_II
         name, line, pol = stem.rsplit("_", 2)
-        qa.append(
-            dict(
-                name=name,
-                line=line,
-                pol=pol,
-                rms_native_mK=1e3 * res["rms_native"],
-                rms_1kms_mK=1e3 * res["rms1"],
-                n_rfi_chan=res["n_flagged"],
-            )
+        qa_row = dict(
+            name=name,
+            line=line,
+            pol=pol,
+            rms_native_mK=1e3 * res["rms_native"],
+            rms_1kms_mK=1e3 * res["rms1"],
+            n_rfi_chan=res["n_flagged"],
         )
+        if fmt == "csv":
+            # Native-resolution product (same file name, post_dir).
+            out = pd.DataFrame(
+                {
+                    "velocity_kms": res["v"],
+                    "Ta_K_basesub": res["ysub"],
+                    "Ta_K_clean": res["yclean"],
+                    "baseline_K": res["baseline"],
+                    "rfi_mask": res["mask"].astype(int),
+                }
+            )
+            out.to_csv(post_dir / csv.name, index=False)
+            # Smoothed/decimated product (target_kms grid, 1 km/s default).
+            pd.DataFrame(
+                {"velocity_kms": res["v1"], "Ta_K_clean": res["y1"]}
+            ).to_csv(
+                post_dir / csv.name.replace(".csv", "_1kms.csv"), index=False
+            )
+        else:
+            # One file per position: collect, write after the loop.
+            spectra.setdefault(name, {}).setdefault(line, {})[pol] = dict(
+                native={
+                    "velocity_kms": np.asarray(res["v"], float),
+                    "Ta_K_basesub": np.asarray(res["ysub"], float),
+                    "Ta_K_clean": np.asarray(res["yclean"], float),
+                    "baseline_K": np.asarray(res["baseline"], float),
+                    "rfi_mask": np.asarray(res["mask"]).astype(np.int8),
+                },
+                kms1={
+                    "velocity_kms": np.asarray(res["v1"], float),
+                    "Ta_K_clean": np.asarray(res["y1"], float),
+                },
+                rms_native_mK=float(qa_row["rms_native_mK"]),
+                rms_1kms_mK=float(qa_row["rms_1kms_mK"]),
+                n_rfi_chan=int(qa_row["n_rfi_chan"]),
+            )
+        qa.append(qa_row)
         # Note: the "~1.1 km/s" label is historical; the grid is target_kms.
         if verbose:
             print(
@@ -257,20 +306,273 @@ def postbaseline_all(cfg, l2_lambda=0.0, verbose=True, use_csv_mask=False):
                 f"{1e3*res['rms1']:.2f} mK at ~1.1 km/s, "
                 f"{res['n_flagged']} RFI chans"
             )
+    for name, by_line in spectra.items():
+        _write_position(cfg, name, by_line, protect_of, fmt)
     qadf = pd.DataFrame(qa)
     qadf.to_csv(post_dir / "postbaseline_qa.csv", index=False)
 
 
+def post_path(cfg, name, fmt=None):
+    """Path of a position's stage-3 file for ``fmt`` ("pickle" or "fits";
+    default ``cfg.product_format``).  CSV products are one file per line
+    and pol, see the module docstring."""
+    fmt = cfg.product_format if fmt is None else fmt
+    if fmt not in POST_SUFFIX:
+        raise ValueError(f"{fmt!r} has no per-position file")
+    return cfg.post_dir / f"{name}{POST_SUFFIX[fmt]}"
+
+
+def _position_meta(cfg, name, by_line, protect_of):
+    """Metadata stored with a position's pickle / FITS file."""
+    from . import __version__
+
+    lines = sorted(by_line)
+    return {
+        "name": name,
+        "project": cfg.project,
+        "ohreduce_version": __version__,
+        "format_version": FORMAT_VERSION,
+        "restfreq_hz": {ln: float(cfg.restfreqs[ln]) for ln in lines},
+        "protect_kms": {
+            ln: [tuple(map(float, r)) for r in _as_list(protect_of.get(ln))]
+            for ln in lines
+        },
+        "units": dict(UNITS),
+    }
+
+
+def _as_list(protect):
+    """One (lo, hi) range or a list of them -> list of ranges."""
+    if protect is None:
+        return []
+    if np.ndim(protect) == 1:
+        return [tuple(protect)]
+    return [tuple(r) for r in protect]
+
+
+def _write_position(cfg, name, by_line, protect_of, fmt):
+    """Write one position's products as a pickle or a FITS file."""
+    meta = _position_meta(cfg, name, by_line, protect_of)
+    path = post_path(cfg, name, fmt)
+    if fmt == "pickle":
+        import pickle
+
+        with open(path, "wb") as fh:
+            pickle.dump({"meta": meta, "spectra": by_line}, fh, protocol=4)
+        return path
+    from astropy.io import fits
+
+    prim = fits.PrimaryHDU()
+    h = prim.header
+    h["OBJECT"] = (name, "position name")
+    h["PROJECT"] = (cfg.project, "GBT project")
+    h["ORIGIN"] = "ohreduce"
+    h["OHREDVER"] = (meta["ohreduce_version"], "ohreduce version")
+    h["PRODVER"] = (FORMAT_VERSION, "ohreduce product format version")
+    h["COMMENT"] = (
+        "One BINTABLE per line and pol: EXTNAME LINE_POL (native) and "
+        "LINE_POL_1KMS (1 km/s grid).  Temperatures are antenna "
+        "temperature Ta [K]; velocities LSRK radio [km/s]."
+    )
+    hdus = [prim]
+    for line in sorted(by_line):
+        for pol in sorted(by_line[line]):
+            rec = by_line[line][pol]
+            for key, suffix in (("native", ""), ("kms1", "_1KMS")):
+                cols = [
+                    fits.Column(
+                        name=col,
+                        format="B" if col == "rfi_mask" else "D",
+                        unit=UNITS.get(col, ""),
+                        array=arr,
+                    )
+                    for col, arr in rec[key].items()
+                ]
+                hdu = fits.BinTableHDU.from_columns(
+                    cols, name=f"{line}_{pol}{suffix}".upper()
+                )
+                hh = hdu.header
+                hh["LINE"] = (line, "line key")
+                hh["POL"] = (pol, "polarization (II = pol average)")
+                hh["RESOLUT"] = (
+                    "native" if key == "native" else "1kms",
+                    "native channels or 1 km/s grid",
+                )
+                hh["RESTFREQ"] = (meta["restfreq_hz"][line], "[Hz]")
+                hh["PROTECT"] = (
+                    str(meta["protect_kms"][line]),
+                    "protected range(s) [km/s]",
+                )
+                hh["RMSMK"] = (
+                    rec[f"rms_{'native' if key == 'native' else '1kms'}_mK"],
+                    "off-line rms [mK]",
+                )
+                hh["NRFICHAN"] = (rec["n_rfi_chan"], "RFI-flagged channels")
+                hdus.append(hdu)
+    fits.HDUList(hdus).writeto(path, overwrite=True)
+    return path
+
+
+def _load_pickle(path):
+    import pickle
+
+    with open(path, "rb") as fh:
+        return pickle.load(fh)
+
+
+def _load_fits(path):
+    """A position's FITS file as the same dict a pickle holds."""
+    from astropy.io import fits
+
+    out = {"meta": {}, "spectra": {}}
+    with fits.open(path) as hl:
+        h0 = hl[0].header
+        meta = {
+            "name": h0.get("OBJECT"),
+            "project": h0.get("PROJECT"),
+            "ohreduce_version": h0.get("OHREDVER"),
+            "format_version": h0.get("PRODVER"),
+            "restfreq_hz": {},
+            "protect_kms": {},
+            "units": dict(UNITS),
+        }
+        for hdu in hl[1:]:
+            hh = hdu.header
+            line, pol = hh["LINE"], hh["POL"]
+            key = "native" if hh["RESOLUT"] == "native" else "kms1"
+            rec = out["spectra"].setdefault(line, {}).setdefault(pol, {})
+            rec[key] = {
+                col: np.array(hdu.data[col]).astype(
+                    np.int8 if col == "rfi_mask" else float
+                )
+                for col in hdu.columns.names
+            }
+            rec[f"rms_{'native' if key == 'native' else '1kms'}_mK"] = float(
+                hh["RMSMK"]
+            )
+            rec["n_rfi_chan"] = int(hh["NRFICHAN"])
+            meta["restfreq_hz"][line] = float(hh["RESTFREQ"])
+            meta["protect_kms"][line] = [
+                tuple(r) for r in ast.literal_eval(hh["PROTECT"])
+            ]
+        out["meta"] = meta
+    return out
+
+
+def load_position(cfg, name, fmt=None):
+    """Every stage-3 product of one position, as a dict::
+
+        {"meta": {name, project, ohreduce_version, format_version,
+                  restfreq_hz: {line: Hz}, protect_kms: {line: [(lo, hi)]},
+                  units: {column: unit}},
+         "spectra": {line: {pol: {
+             "native": {velocity_kms, Ta_K_basesub, Ta_K_clean,
+                        baseline_K, rfi_mask},
+             "kms1":   {velocity_kms, Ta_K_clean},
+             "rms_native_mK", "rms_1kms_mK", "n_rfi_chan"}}}}
+
+    Arrays are plain numpy.  ``fmt`` (default ``cfg.product_format``) picks
+    the file: ``{name}.pkl``, ``{name}.fits``, or the per-line CSVs plus
+    ``postbaseline_qa.csv``.  Load only pickles you wrote yourself: opening
+    a pickle can run code.
+    """
+    fmt = cfg.product_format if fmt is None else fmt
+    if fmt == "pickle":
+        return _load_pickle(post_path(cfg, name, "pickle"))
+    if fmt == "fits":
+        return _load_fits(post_path(cfg, name, "fits"))
+    if fmt != "csv":
+        raise ValueError(f"product format must be one of {PRODUCT_FORMATS}")
+    qa_file = cfg.post_dir / "postbaseline_qa.csv"
+    qa = pd.read_csv(qa_file) if qa_file.exists() else pd.DataFrame()
+    spectra = {}
+    for f in sorted(cfg.post_dir.glob(f"{name}_*_*.csv")):
+        if f.stem.endswith("_1kms"):
+            continue
+        n, line, pol = f.stem.rsplit("_", 2)
+        if n != name:
+            continue
+        nat = pd.read_csv(f)
+        k1 = pd.read_csv(f.with_name(f"{f.stem}_1kms.csv"))
+        rec = {
+            "native": {c: nat[c].to_numpy() for c in nat.columns},
+            "kms1": {c: k1[c].to_numpy() for c in k1.columns},
+        }
+        row = (
+            qa[
+                (qa.get("name") == name)
+                & (qa.get("line") == line)
+                & (qa.get("pol") == pol)
+            ]
+            if len(qa)
+            else qa
+        )
+        if len(row):
+            rec["rms_native_mK"] = float(row.rms_native_mK.iloc[0])
+            rec["rms_1kms_mK"] = float(row.rms_1kms_mK.iloc[0])
+            rec["n_rfi_chan"] = int(row.n_rfi_chan.iloc[0])
+        spectra.setdefault(line, {})[pol] = rec
+    lines = sorted(spectra)
+    meta = {
+        "name": name,
+        "project": cfg.project,
+        "restfreq_hz": {
+            ln: float(cfg.restfreqs[ln]) for ln in lines if ln in cfg.restfreqs
+        },
+        "units": dict(UNITS),
+    }
+    return {"meta": meta, "spectra": spectra}
+
+
+def post_table(cfg, name, line, pol="II", kms1=True):
+    """One stage-3 product as a DataFrame, whatever format holds it.
+
+    ``kms1=True``: the 1 km/s product (velocity_kms, Ta_K_clean); False:
+    native resolution (velocity_kms, Ta_K_basesub, Ta_K_clean, baseline_K,
+    rfi_mask).  ``cfg.product_format`` is tried first, then the other
+    formats, so products written before a format change stay readable.
+    Raises FileNotFoundError when no format holds the product.
+    """
+    key = "kms1" if kms1 else "native"
+    tried = []
+    for fmt in _read_order(cfg):
+        if fmt == "csv":
+            suff = "_1kms" if kms1 else ""
+            f = cfg.post_dir / f"{name}_{line}_{pol}{suff}.csv"
+            tried.append(f.name)
+            if f.exists():
+                return pd.read_csv(f)
+            continue
+        f = post_path(cfg, name, fmt)
+        tried.append(f.name)
+        if not f.exists():
+            continue
+        pos = _load_pickle(f) if fmt == "pickle" else _load_fits(f)
+        rec = pos["spectra"].get(line, {}).get(pol)
+        if rec is not None and key in rec:
+            return pd.DataFrame(rec[key])
+    raise FileNotFoundError(
+        f"no stage-3 product for {name} {line} {pol} in {cfg.post_dir} "
+        f"(tried {', '.join(tried)})"
+    )
+
+
+def _read_order(cfg):
+    """cfg.product_format first, then the other formats."""
+    return [cfg.product_format] + [
+        f for f in PRODUCT_FORMATS if f != cfg.product_format
+    ]
+
+
 def read_post(cfg, name, line, pol="II", kms1=True):
-    """(velocity_kms, Ta_K) arrays for one postbaseline product CSV.
+    """(velocity_kms, Ta_K) arrays for one postbaseline product (any
+    format, see :func:`post_table`).
 
     ``kms1=True`` reads the smoothed ``_1kms`` product, False the native
     one.  Returns the ``Ta_K_clean`` column (flagged channels NaN), or
     ``Ta_K_basesub`` for an old product without it.  Velocities are km/s
     (ascending), Ta in K.  Used by every ohreduce.analysis module.
     """
-    suff = "_1kms" if kms1 else ""
-    f = cfg.post_dir / f"{name}_{line}_{pol}{suff}.csv"
-    df = pd.read_csv(f)
+    df = post_table(cfg, name, line, pol, kms1)
     ycol = "Ta_K_clean" if "Ta_K_clean" in df else "Ta_K_basesub"
     return df["velocity_kms"].values, df[ycol].values

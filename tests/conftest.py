@@ -75,4 +75,6 @@ def agbt19a484_cfg():
         # mirrors the project config (2026-07-15): fsw RFI fold ghosts
         # inside the protect window are masked in the real products
         flag_neg_in_protect=True,
+        # the frozen reference products are CSV (written before 2026-12-17)
+        product_format="csv",
     )

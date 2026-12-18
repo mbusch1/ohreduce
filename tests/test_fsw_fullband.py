@@ -229,7 +229,7 @@ def test_postbaseline_all_uses_window_fit_band_and_order(tmp_path):
     assert seen["fit_kms"] == pytest.approx(
         cfg.fit_band_kms("IF12_OH", "OH1667", f)
     )
-    out = pd.read_csv(cfg.post_dir / "p1_OH1667_II.csv")
+    out = products.post_table(cfg, "p1", "OH1667", kms1=False)
     srt = np.argsort(v)
     want = np.interp(out.velocity_kms, v[srt], bp[srt])
     assert np.max(np.abs(out.baseline_K - want)) < 0.003

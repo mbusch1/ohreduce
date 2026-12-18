@@ -238,6 +238,18 @@ class ProjectConfig:
     # neighbours, ~3x on AGBT25A_129 / AGBT24B_320, review B-5) or "interp"
     # (linear across each run, as staged_flagging._highpass does).
     combined_mask_fill: str = "median"
+    # File format of the stage-3 (postbaseline) products, written by
+    # products.postbaseline_all and read by products.read_post:
+    #   "pickle" (default): one {name}.pkl per position, a dict of plain
+    #            numpy arrays with every line, pol and both resolutions,
+    #            plus metadata (products.load_position);
+    #   "fits":  one {name}.fits per position, one BINTABLE per line, pol
+    #            and resolution, metadata in the headers;
+    #   "csv":   {name}_{line}_{pol}.csv and _1kms.csv (the format of
+    #            every product written before 2026-12-17).
+    # postbaseline_qa.csv is written in every format.  Readers try this
+    # format first, then the others, so older CSV products stay readable.
+    product_format: str = "pickle"
 
     def __post_init__(self):
         """Coerce the path fields to Path and validate the configuration.
@@ -255,6 +267,13 @@ class ProjectConfig:
             raise ValueError(
                 "combined_mask_fill must be 'median' or 'interp', "
                 f"got {self.combined_mask_fill!r}"
+            )
+        from .products import PRODUCT_FORMATS
+
+        if self.product_format not in PRODUCT_FORMATS:
+            raise ValueError(
+                f"product_format must be one of {PRODUCT_FORMATS}, "
+                f"got {self.product_format!r}"
             )
         # The simple and staged stage-1 paths are alternatives.
         if self.simple_flagging is not None and self.staged_flagging:

@@ -72,8 +72,8 @@ def test_postbaseline_all_processes_non_oh_lines(tmp_path):
 
     # Action + assert: both products and a QA row for line HI exist.
     products.postbaseline_all(cfg, verbose=False)
-    assert (cfg.post_dir / "p1_HI_II.csv").exists()
-    assert (cfg.post_dir / "p1_HI_II_1kms.csv").exists()
+    assert len(products.post_table(cfg, "p1", "HI", kms1=False))
+    assert len(products.post_table(cfg, "p1", "HI", kms1=True))
     qa = pd.read_csv(cfg.post_dir / "postbaseline_qa.csv")
     assert list(qa.line) == ["HI"]
 
@@ -93,7 +93,7 @@ def test_postbaseline_all_use_csv_mask(tmp_path):
     # Action.
     products.postbaseline_all(cfg, verbose=False, use_csv_mask=True)
     # Assert: flagged and NaN in the written product.
-    out = pd.read_csv(cfg.post_dir / "p1_OH1667_II.csv")
+    out = products.post_table(cfg, "p1", "OH1667", kms1=False)
     sel = np.abs(out.velocity_kms - spike_v) < 1.4
     assert out.rfi_mask[sel].astype(bool).all()
     assert out.Ta_K_clean[sel].isna().all()

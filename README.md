@@ -79,9 +79,23 @@ use `fork`, so on Windows use `workers=1`).
 Sessions already reduced are skipped, so an interrupted run can simply be
 restarted.
 
-The final spectra are in `data/Reduced/postbaseline/`, one CSV per position,
-line and polarization, in antenna temperature (K) against LSRK velocity
-(km/s).
+The final spectra are in `data/Reduced/postbaseline/`: one file per
+position holding every line and polarization, in antenna temperature (K)
+against LSRK velocity (km/s), plus `postbaseline_qa.csv` with the rms of each
+spectrum. Read them with
+
+```python
+v, t = products.read_post(cfg, "SRC1", "OH1667")   # Stokes I, 1 km/s grid
+pos = products.load_position(cfg, "SRC1")          # everything for SRC1
+```
+
+`ProjectConfig(product_format=...)` picks the file format:
+
+| `product_format` | Files in `postbaseline/` | Use it for |
+|---|---|---|
+| `"pickle"` (default) | `{name}.pkl` | Python work; fastest. Open only pickles you made yourself: loading one can run code. |
+| `"fits"` | `{name}.fits` | Sharing: any astronomy tool reads it; metadata in the headers |
+| `"csv"` | `{name}_{line}_{pol}.csv` and `..._1kms.csv` | Spreadsheets and text tools; many small files |
 
 Documentation
 -------------

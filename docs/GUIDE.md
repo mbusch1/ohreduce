@@ -1,6 +1,6 @@
 # ohreduce user guide
 
-The full guide to `ohreduce` 1.0.0. For a short introduction see the
+The full guide to `ohreduce` 1.1.0. For a short introduction see the
 [README](../README.md); for a flowchart of the stages see [QUICKSTART](QUICKSTART.md).
 
 `ohreduce` turns raw GBT SDFITS frequency-switched observations of the four
@@ -1688,6 +1688,30 @@ the (chain, draw) dims with `fn` (e.g. median or std), giving a per-cloud array.
 
 
 ## Changelog
+
+### 1.1.0 (2026-12-18)
+
+Changes that affect existing projects:
+
+- Stage-3 spectra are written as one pickle per position by default. Set
+  `product_format="csv"` for the previous files, or `"fits"`; `read_post`
+  reads all three, and the new `post_table` and `load_position` return every
+  column.
+- `channel_table` divides Ta by `eta_mb` (default 0.88, Boothroyd et al.
+  2011) instead of multiplying by 1.05: Tmb-based column densities and masses
+  rise by 8.2%. `eta_mb > 1` raises `ValueError`.
+- The OH column-density coefficients are 2.24e14 (1667) and 4.032e14 (1665)
+  cm^-2 (K km/s)^-1 (Liszt & Lucas 1996), 6% lower than in 1.0.0.
+
+New:
+
+- Simple flagging (`simple_flagging`): SumThreshold and running kurtosis, the
+  standard for new projects; compiled with the optional `fast` extra.
+- Radio recombination lines: `ohreduce.rrl`, per-line protect ranges, and
+  stacking over n in `ohreduce.stack`.
+- Opt-in pre-fold ghost recovery (`ohreduce.prefold`) and waterfall plots
+  (`ohreduce.waterfall`).
+- MIT license metadata and `CITATION.cff`.
 
 ### 1.0.0 (2026-11-24), first stable release
 

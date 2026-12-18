@@ -5,8 +5,6 @@ the selector receives (sdf, src, scans, ifnum) unchanged, an empty
 result means "skip this (source, IF)", and the output is coerced to int.
 """
 
-import pytest
-
 from ohreduce.calibrate import select_scans
 from tests.test_config import make_cfg
 

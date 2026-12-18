@@ -49,8 +49,6 @@ Arithmetic is unchanged; what changes is plumbing:
 
 from __future__ import annotations
 
-import numpy as np
-
 from .. import products
 from ..baseline import mad_sigma
 

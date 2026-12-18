@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 
 from ohreduce import products
-from ohreduce.baseline import finalize, stage2_channel_mask
+from ohreduce.baseline import finalize
 from ohreduce.calibrate import _line_protect_mask
 from tests.test_config import make_cfg
 from tests.test_review_baseline_products import _AxisSpec

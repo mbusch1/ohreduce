@@ -421,7 +421,7 @@ def test_session_kurtosis_finds_weak_steady_carrier_in_both_phases():
     so = rfi_clean.session_kurtosis_inplace(
         sdf, range(6), 0, 0, 0, rfi_clean.SESSION_KURT_DEFAULTS
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
+    bad_hz, n_rep = so["bad_hz"], so["n_rep"]
     assert bad_hz.size > 0 and np.all(np.abs(bad_hz - fc) < 3e3)
     # changed in every record, at the carrier's channel on that record's own
     # axis
@@ -447,7 +447,7 @@ def test_session_kurtosis_clean_data_and_protect():
     so = rfi_clean.session_kurtosis_inplace(
         sdf, range(6), 0, 0, 0, rfi_clean.SESSION_KURT_DEFAULTS
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
+    bad_hz = so["bad_hz"]
     assert bad_hz.size <= 4  # null: at most a stray channel
     fc = 1.6665e9
     sdf, cols = _fake_session(carrier_hz=fc, seed=4)
@@ -462,7 +462,7 @@ def test_session_kurtosis_clean_data_and_protect():
         {**rfi_clean.SESSION_KURT_DEFAULTS, "kmax": None, "narrow": None},
         protect_hz=prot,
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
+    bad_hz = so["bad_hz"]
     assert not np.any(np.abs(bad_hz - fc) < 50e3)
     # default narrow=5: a 1-channel carrier inside the range is still removed
     sdf, cols = _fake_session(carrier_hz=fc, seed=4)
@@ -475,7 +475,7 @@ def test_session_kurtosis_clean_data_and_protect():
         {**rfi_clean.SESSION_KURT_DEFAULTS, "kmax": None},
         protect_hz=prot,
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
+    bad_hz = so["bad_hz"]
     assert np.any(np.abs(bad_hz - fc) < 3e3)
 
 
@@ -508,8 +508,6 @@ def test_wide_clusters():
 
 
 def test_session_kurtosis_returns_in_window_comb_for_masking():
-    import pandas as pd
-
     fc = [1.6665e9 + k * 4e3 for k in range(8)]  # 8 carriers, 4 channels apart
     sdf, cols = _fake_session(carrier_hz=None, seed=7)
     nchan = cols["DATA"].shape[1]
@@ -532,7 +530,7 @@ def test_session_kurtosis_returns_in_window_comb_for_masking():
         rfi_clean.SESSION_KURT_DEFAULTS,
         protect_hz=prot,
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
+    wide = so["wide_hz"]
     assert len(wide) == 1
     lo, hi = wide[0]
     assert lo <= min(fc) and hi >= max(fc) and hi - lo < 60e3
@@ -547,8 +545,7 @@ def test_session_kurtosis_returns_in_window_comb_for_masking():
         {**rfi_clean.SESSION_KURT_DEFAULTS, "wide": None},
         protect_hz=prot,
     )
-    bad_hz, n_rep, wide = so["bad_hz"], so["n_rep"], so["wide_hz"]
-    assert wide == []
+    assert so["wide_hz"] == []
 
 
 # ------------------------------------------------- cross-session catalogue
@@ -562,7 +559,6 @@ def test_build_carrier_catalogue_keeps_topocentric_rejects_source_fixed(
 
     cache = tmp_path / "cache"
     cache.mkdir()
-    rest = 1.667359e9
     rows = {}
     for sess, vf in (("s01", -10.0), ("s02", 5.0), ("s03", 20.0)):
         r = [

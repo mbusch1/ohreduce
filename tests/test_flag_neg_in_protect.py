@@ -9,7 +9,6 @@ continuum can opt in to negative flagging inside the window via
 projects and the byte-identical regression gate are unchanged)."""
 
 import numpy as np
-import pytest
 
 from ohreduce.baseline import flag_rfi_velocity
 

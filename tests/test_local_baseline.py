@@ -7,7 +7,6 @@ subtracts it.  It must remove local structure WITHOUT eating the line.
 """
 
 import numpy as np
-import pytest
 
 from ohreduce.baseline import local_rebaseline
 

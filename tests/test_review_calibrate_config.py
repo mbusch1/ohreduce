@@ -32,7 +32,7 @@ from ohreduce.calibrate import (
     fs_throw_hz,
     topocentric_rfi_mask,
 )
-from ohreduce.staged_flagging import C_KMS, partner_line_index
+from ohreduce.staged_flagging import partner_line_index
 from tests.test_config import make_cfg
 
 # --------------------------------------------------------------------------

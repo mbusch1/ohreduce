@@ -10,7 +10,6 @@ span, missing sdfits_dir), and the instance is immutable.
 config factory.
 """
 
-from pathlib import Path
 import pytest
 from ohreduce.config import ProjectConfig
 

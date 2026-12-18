@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ohreduce import diagnostics, fourier, rrl
+from ohreduce import diagnostics, fourier
 from tests.test_config import make_cfg
 from tests.test_protect_ranges import LINES, RF, RRL_PROTECT, gauss, rrl_cfg
 

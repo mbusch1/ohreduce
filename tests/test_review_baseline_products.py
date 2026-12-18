@@ -24,7 +24,7 @@ import pytest
 import astropy.units as u
 from astropy.coordinates import SpectralCoord
 
-from ohreduce import baseline, combine, products
+from ohreduce import combine, products
 from ohreduce.artifacts import (
     load_known_artifacts,
     artifact_pairs,
